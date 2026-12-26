@@ -1,12 +1,4 @@
 # Kolkata Bus Tracker · Phase 1
-
-## Account setup
-
-1. Sign in at [GitHub](https://github.com/new). Make an empty private repository called `kolkata-bus-phase1` under your own free account. Leave README, licence and .gitignore unchecked. Connect GitHub to this chat for that repository only.
-2. Sign in at [Supabase](https://supabase.com/dashboard). Create a separate Free organization or select your existing Free organization. Create `kolkata-bus-phase1` in an available nearby region. Generate and privately save the database password. Connect Supabase to this chat for this test project. If asked to pay or upgrade, pause.
-3. In [Render](https://dashboard.render.com), verify My Workspace is on Hobby with no payment method and available bandwidth and build quota. Do not remove any existing card. If a card is attached, pause. Authorize the Render GitHub connection only for this repository if prompted.
-4. Share the repository URL, Supabase project name and confirmation of free billing status with the coding agent. Keep passwords, invitation codes and API keys private.
-
 ## Deployment checklist for the coding agent
 
 - Publish only this directory as repository root. Exclude .env files, generated files, test records and credentials. Use Render static hosting with automatic deployment and previews off. Build with npm ci && npm run build and publish dist. Set VITE_TRACKER_URL to the public HTTPS Supabase function endpoint ending /functions/v1/tracker before building. No frontend keys required.
