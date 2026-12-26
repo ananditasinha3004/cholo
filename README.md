@@ -1,4 +1,4 @@
-# Kolkata Bus Tracker · Phase 1
+# Cholo · Phase 1
 ## Deployment checklist for the coding agent
 
 - Publish only this directory as repository root. Exclude .env files, generated files, test records and credentials. Use Render static hosting with automatic deployment and previews off. Build with npm ci && npm run build and publish dist. Set VITE_TRACKER_URL to the public HTTPS Supabase function endpoint ending /functions/v1/tracker before building. No frontend keys required.
@@ -34,5 +34,3 @@ Repeat ongoing conditions three times on each platform. Run Android first. A sta
 Use supabase/results.sql privately after each full window. Match by time, device and scenario. Exclude manual stops and incomplete runs from timed comparisons and document exclusions. A fresh interval starts at server receipt and ends 60 seconds after the GPS timestamp. Overlap counts once. The denominator is the full 900 seconds, including initial and final silence. A run that never received a fix scores zero. Permission failures and failed starts are recorded separately by the tester.
 
 Report all repeats separately by platform. Targets are 95% foreground freshness and 90% locked and background freshness. Measure recovery within 60 seconds of reconnection for still-valid sessions. Expiry and privacy checks must pass independently. A 20-second target is a minimum send spacing when usable readings exist. Only acknowledged events reach server reports. Callback intervals are capped at 40 per batch. An interruption alone cannot prove whether GPS, browser suspension or network failure caused it.
-
-No web viability decision until results are reviewed with the owner.
