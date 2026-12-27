@@ -1,6 +1,15 @@
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import draft from "./src/search/s9.json";
+import osm from "./src/search/s9-map.json";
+import osmRoads from "./src/search/s9-roads.json";
+import {
+  fillGaps,
+  estimatedReplay,
+  replayPaths,
+  roadReplay,
+} from "./src/search/road";
 import { search } from "./src/search/search";
 const trip = (from: string, to: string) =>
   search([draft], { mode: "places", from, to });
@@ -38,4 +47,241 @@ test("partial bus numbers and fake suffix variant with alias", () => {
     search([draft, fake], { mode: "places", from: "FAKE alias", to: "FAKE B" }),
     [{ route: fake, start: 0, end: 1 }],
   );
+});
+
+test("replay follows a corner by distance between projected stops", () => {
+  const road = roadReplay(
+    [
+      [0.00001, 0.001],
+      [0.001, 0.004],
+    ],
+    [
+      [0, 0],
+      [0, 0.002],
+      [0, 0.004],
+      [0.002, 0.004],
+    ],
+  );
+  const along = road[1].incoming!;
+  assert.deepEqual(along(0), road[0].point);
+  assert.deepEqual(along(1), road[1].point);
+  assert.deepEqual(along(0.5), [0, 0.003]);
+  assert.ok(Math.abs(along(0.75)[0]) < 1e-9);
+  assert.equal(along(0.75)[1], 0.004);
+  assert.ok(Math.abs(along(0.875)[0] - 0.0005) < 1e-9);
+  assert.equal(along(0.875)[1], 0.004);
+});
+test("missing, distant and reversed geometry skip movement", () => {
+  const shape: [number, number][] = [
+    [0, 0],
+    [0, 0.004],
+  ];
+  assert.equal(roadReplay(shape)[1].incoming, undefined);
+  assert.equal(roadReplay([shape[1], shape[0]], shape)[1].incoming, undefined);
+  const gap = roadReplay([shape[0], [0.002, 0.001], shape[1]], shape);
+  assert.deepEqual(gap[1].point, [0.002, 0.001]);
+  assert.ok(gap.every((stop) => !stop.incoming));
+});
+
+test("disconnected road sections never interpolate across a gap", () => {
+  const replay = replayPaths(
+    [
+      [0, 0],
+      [0, 0.01],
+      [0, 0.02],
+      [0, 0.03],
+    ],
+    [
+      [
+        [0, 0],
+        [0, 0.01],
+      ],
+      [
+        [0, 0.02],
+        [0, 0.03],
+      ],
+    ],
+  );
+  assert.deepEqual(
+    replay.map((stop) => !!stop.incoming),
+    [false, true, false, true],
+  );
+});
+
+test("estimated trips preserve direction, repeated stops and separate legs", () => {
+  const a: [number, number] = [22, 88],
+    b: [number, number] = [22, 88.01],
+    bend: [number, number] = [22.01, 88.01];
+  const stops = [a, b, a];
+  const replay = estimatedReplay(stops, [
+    [a, b],
+    [b, bend, a],
+  ])!;
+  assert.deepEqual(replay[1].incoming!(1), replay[2].incoming!(0));
+  assert.ok(replay[2].incoming!(0.5)[0] > 22);
+  assert.equal(
+    estimatedReplay(stops, [
+      [a, b],
+      [bend, a],
+    ]),
+    undefined,
+  );
+  assert.equal(estimatedReplay(stops, [[a, b]]), undefined);
+  assert.equal(
+    estimatedReplay(stops, [
+      [a, b],
+      [b, b],
+    ]),
+    undefined,
+  );
+});
+
+function checkTrip(replay: ReturnType<typeof roadReplay>, id: string) {
+  for (let i = 1; i < replay.length; i++) {
+    const incoming = replay[i].incoming;
+    assert.ok(incoming && incoming.total > 0, id + " leg " + i);
+    assert.deepEqual(incoming(0), replay[i - 1].point);
+    assert.deepEqual(incoming(1), replay[i].point);
+    assert.ok(incoming(0.5).every(Number.isFinite));
+  }
+}
+
+test("the standalone S-9 draft has no breaks and rejects distant joins", () => {
+  const raw = replayPaths(
+    osm.points as [number, number][],
+    osm.paths as [number, number][][],
+  );
+  const filled = fillGaps(raw, osmRoads)!;
+  checkTrip(filled, "S-9");
+  assert.equal(filled.filter((s) => s.incoming?.estimated).length, 12);
+  assert.equal(
+    fillGaps(raw, {
+      ...osmRoads,
+      0: [
+        [22, 88],
+        [22, 88.1],
+      ],
+    }),
+    undefined,
+  );
+});
+
+const localFile = "src/search/gtfs.local.json";
+test(
+  "every local trip has a continuous path through all stops",
+  { skip: !existsSync(localFile) },
+  (t) => {
+    const feed = JSON.parse(readFileSync(localFile, "utf8"));
+    if (!feed.patches) return t.skip("No local gap data installed");
+    let count = 0,
+      gaps = 0,
+      extended = 0;
+    for (const p of feed.patterns) {
+      const points = p.ids.map((id: string) => feed.coordinates[id]);
+      const raw = roadReplay(points, feed.shapes[p.shape]);
+      const missing = raw.slice(1).filter((s) => !s.incoming).length;
+      const full = feed.estimates[p.trip],
+        patch = feed.patches[p.trip];
+      assert.equal(!!full, missing === points.length - 1, p.trip);
+      assert.equal(!!patch, missing > 0 && !full, p.trip);
+      const replay = full
+        ? estimatedReplay(points, full)
+        : patch
+          ? fillGaps(
+              raw,
+              Object.fromEntries(
+                Object.entries(patch).map(([i, k]) => [
+                  i,
+                  feed.roadSections[k as number],
+                ]),
+              ),
+            )
+          : raw;
+      assert.ok(replay, p.trip);
+      checkTrip(replay, p.trip);
+      if (patch) {
+        gaps += missing;
+        extended += Object.keys(patch).length - missing;
+        for (let i = 1; i < raw.length; i++) {
+          if (!replay[i].incoming!.estimated)
+            assert.deepEqual(
+              replay[i].incoming!.path.slice(1, -1),
+              raw[i].incoming!.path.slice(1, -1),
+            );
+        }
+      }
+      count += points.length - 1;
+    }
+    t.diagnostic(
+      feed.patterns.length +
+        " trips, " +
+        count +
+        " connected legs, " +
+        gaps +
+        " gaps filled and " +
+        extended +
+        " adjoining sections rerouted",
+    );
+  },
+);
+
+import {
+  arrivalText,
+  offsetNote,
+  distanceText,
+  previewRemaining,
+  reportRemaining,
+  travelTime,
+  dwellMs,
+} from "./src/search/arrival";
+
+test("preview counts travel and intermediate pauses through arrival and departure", () => {
+  const road = estimatedReplay(
+    [
+      [0, 0],
+      [0, 0.001],
+      [0, 0.01],
+    ],
+    [
+      [
+        [0, 0],
+        [0, 0.001],
+      ],
+      [
+        [0, 0.001],
+        [0, 0.01],
+      ],
+    ],
+  )!;
+  assert.equal(
+    previewRemaining(road, 1, 1000, 2),
+    2000 + dwellMs + travelTime(road[2]),
+  );
+  assert.equal(arrivalText(previewRemaining(road, 1, 3100, 1)), "At stop");
+  assert.equal(arrivalText(previewRemaining(road, 2, 1, 1)), "Stop passed");
+  assert.equal(arrivalText(previewRemaining(road, 1, 0, 0)), "At stop");
+  assert.equal(
+    arrivalText(previewRemaining(road, 2, travelTime(road[2]), 2)),
+    "At stop",
+  );
+  assert.equal(distanceText(175), "175 m");
+  assert.equal(distanceText(1750), "1.8 km");
+});
+
+test("shared estimates follow report speed and expire when the next report is overdue", () => {
+  assert.equal(arrivalText(reportRemaining(1, 5, 3000, 1)), "ETA 1 min 17 s");
+  assert.equal(arrivalText(reportRemaining(1, 5, 1500, 10)), "ETA 7 s");
+  assert.equal(arrivalText(reportRemaining(2, 2, 500, 10)), "At stop");
+  assert.equal(arrivalText(reportRemaining(3, 2, 500, 10)), "Stop passed");
+  assert.equal(arrivalText(reportRemaining(1, 5, 2000, 10)), "ETA unavailable");
+  assert.equal(arrivalText(reportRemaining(1, 5, 41000, 1)), "ETA unavailable");
+});
+
+test("estimated road positions outside the stop matching tolerance are labelled", () => {
+  assert.equal(arrivalText(0, 17), "At stop");
+  assert.equal(offsetNote(17), "");
+  assert.equal(arrivalText(0, 81), "At estimated point");
+  assert.equal(arrivalText(-1, 81), "Estimated point passed");
+  assert.match(offsetNote(81), /81 m from the listed stop/);
+  assert.equal(arrivalText(null, 81), "ETA unavailable");
 });

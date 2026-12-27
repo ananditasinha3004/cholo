@@ -1,23 +1,37 @@
 import type { Route } from "./search";
+import type { GapPaths } from "./road";
+import osmRoads from "./s9-roads.json";
+import osmMap from "./s9-map.json";
+import draft from "./s9.json";
+export const osmRoute: Route = { ...draft, id: "osm-15351819" };
 type Feed = {
   status: string;
+  patches?: Record<string, Record<number, number>>;
+  roadSections?: [number, number][][];
+  estimates?: Record<string, [number, number][][]>;
+  shapes?: Record<string, [number, number][]>;
   coordinates?: Record<string, [number, number]>;
   names: Record<string, string>;
   patterns: {
     number: string;
     agency: string;
     id: string;
+    trip?: string;
+    shape?: string;
     ids: string[];
     state: string;
   }[];
 };
-const files: Record<string, Feed> = import.meta.env.DEV
-  ? import.meta.glob<Feed>("./gtfs.local.json", {
+const files: Record<string, string> = import.meta.env.DEV
+  ? import.meta.glob<string>("./gtfs.local.json", {
       eager: true,
+      query: "?raw",
       import: "default",
     })
   : {};
-const feed = files["./gtfs.local.json"];
+const raw = files["./gtfs.local.json"];
+const feed: Feed | undefined = raw ? JSON.parse(raw) : undefined;
+const paths = new Map<Route, [number, number][]>();
 export const local: Route[] = [];
 if (feed) {
   if (feed.status !== "Awaiting verification")
@@ -28,18 +42,25 @@ if (feed) {
       { id, name, aliases: [] },
     ]),
   );
-  for (const { ids, state, ...route } of feed.patterns) {
+  for (const { ids, state, trip, shape, ...route } of feed.patterns) {
     if (state !== "draft") throw Error("Expected draft");
-    local.push({ ...route, stops: ids.map((id) => stops.get(id)!) });
+    const pattern = {
+      ...route,
+      id: trip ?? route.id,
+      stops: ids.map((id) => stops.get(id)!),
+    };
+    local.push(pattern);
+    const path = feed.shapes?.[shape ?? route.id];
+    if (path) paths.set(pattern, path);
   }
   local.sort((a, b) =>
     a.number.localeCompare(b.number, "en", { numeric: true }),
   );
 }
 
-export const pilots = ["46B", "S-9"];
+export const routeById = new Map([...local, osmRoute].map((r) => [r.id, r]));
 export function pointsFor(route: Route) {
-  if (!pilots.includes(route.number)) return;
+  if (route === osmRoute) return osmMap.points as [number, number][];
   const points: [number, number][] = [];
   for (const stop of route.stops) {
     const point = stop.id && feed?.coordinates?.[stop.id];
@@ -54,4 +75,24 @@ export function pointsFor(route: Route) {
     points.push(point);
   }
   return points.length ? points : undefined;
+}
+
+export function pathsFor(route: Route) {
+  if (route === osmRoute) return osmMap.paths as [number, number][][];
+  const path = paths.get(route);
+  return path ? [path] : [];
+}
+
+export function estimateFor(route: Route) {
+  return route.id ? feed?.estimates?.[route.id] : undefined;
+}
+
+export function patchesFor(route: Route): GapPaths | undefined {
+  if (route === osmRoute) return osmRoads as unknown as GapPaths;
+  const index = route.id && feed?.patches?.[route.id];
+  const sections = feed?.roadSections;
+  if (!index || !sections) return;
+  return Object.fromEntries(
+    Object.entries(index).map(([i, key]) => [i, sections[key]]),
+  );
 }

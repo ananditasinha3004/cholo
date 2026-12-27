@@ -371,3 +371,438 @@ article {
   border: 1px solid white;
   font-size: 0;
 }
+.board {
+  margin-top: 8px;
+  color: #124443;
+  background: #e6f2ef;
+}
+.consent,
+.report,
+.sharing,
+.shareNotice {
+  background: #edf6ef;
+  padding: 14px;
+  border-radius: 14px;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.consent p {
+  margin: 9px 0;
+}
+.consent button {
+  background: transparent;
+}
+.consent .board {
+  background: #ffca47;
+}
+.sharing,
+.shareNotice {
+  position: sticky;
+  top: 6px;
+  z-index: 5;
+  background: #123f40;
+  color: white;
+  box-shadow: 0 4px 14px #123f4033;
+}
+.sharing p {
+  color: #d4ebe6;
+}
+.sharing strong {
+  color: #ffda7e;
+}
+.shareActions,
+.shareNotice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.shareActions {
+  margin-top: 8px;
+}
+.shareActions button,
+.shareNotice button {
+  background: #e6f2ef;
+  color: #123f40;
+  padding: 9px 4px;
+  min-height: 44px;
+}
+.shareActions .stopSharing {
+  background: #ffca47;
+}
+.shareNotice button {
+  width: 44px;
+  margin-left: auto;
+  font-size: 18px;
+}
+.report {
+  background: #e8efff;
+  color: #173a8e;
+  border-left: 4px solid #2851bb;
+}
+.report.stale {
+  background: #fff2d6;
+  color: #774000;
+  border-color: #a04b08;
+  border-left-style: dashed;
+}
+
+.busPin {
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #0a283965);
+}
+.busPin.stale {
+  filter: grayscale(1);
+  opacity: 0.8;
+}
+.previewStart,
+.ridePreview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #edf7f4;
+  border-radius: 12px;
+  color: #164844;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.previewStart button,
+.ridePreview button {
+  margin: 0;
+  width: auto;
+  flex-shrink: 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: white;
+  background: #105950;
+  border-radius: 24px;
+}
+.ridePreview {
+  flex-wrap: wrap;
+}
+.ridePreview > div {
+  flex: 1;
+  min-width: 130px;
+}
+.expandedMap .ridePreview,
+.expandedMap .previewStart {
+  border-radius: 0;
+}
+.passengerView {
+  scroll-margin-top: 168px;
+}
+.mapPanel .stopMap.leaflet-container {
+  height: clamp(345px, 62dvh, 600px);
+  background-color: #eaf2ef;
+  background-image:
+    linear-gradient(#b0cec433 1px, transparent 1px),
+    linear-gradient(90deg, #b0cec433 1px, transparent 1px);
+  box-shadow: inset 0 0 0 1px #cdded7;
+}
+
+.mapBar,
+.mapDock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  background: white;
+}
+.mapBar strong,
+.mapReports {
+  flex: 1;
+  min-width: 0;
+}
+.mapBar strong {
+  font-size: 16px;
+  line-height: 1.25;
+}
+.draftNote {
+  display: block;
+  font-size: 11px;
+  color: #805019;
+  font-weight: 550;
+  margin-top: 2px;
+}
+.mapBar button,
+.mapDock button {
+  width: auto;
+  margin: 0;
+  font-size: 13px;
+  padding: 10px;
+  min-height: 40px;
+}
+.mapDock .locate {
+  background: #123f40;
+  color: white;
+}
+.mapReports {
+  max-height: 110px;
+  overflow: auto;
+  font-size: 13px;
+}
+.mapDock .report {
+  margin: 0;
+  padding: 5px 9px;
+  border-radius: 6px;
+}
+.mapDock .report p {
+  font-size: 12px;
+}
+.mapPanel.expandedMap {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  margin: 0;
+  overscroll-behavior: contain;
+}
+.expandedMap .mapBar,
+.expandedMap .mapDock {
+  padding: 7px 12px;
+}
+.expandedMap .stopMap.leaflet-container {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+}
+.expandedMap .mapTools {
+  position: absolute;
+  bottom: 76px;
+  right: 10px;
+  left: auto;
+  width: min(375px, calc(100% - 20px));
+  background: white;
+  padding: 16px;
+  border: 1px solid #dce2dc;
+  border-radius: 18px;
+  box-shadow: 0 8px 38px #123f4038;
+  max-height: calc(100% - 150px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  z-index: 2;
+}
+.expandedMap .mapReports {
+  max-height: 58px;
+}
+.expandedMap .inlineDirection {
+  display: none;
+}
+.expandedMap .report {
+  background: transparent;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.expandedMap .report strong,
+.expandedMap .report div {
+  display: inline;
+}
+.expandedMap .report strong:after {
+  content: " · ";
+}
+.expandedMap .report p {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mapPanel.quietMap .stopMap .stopDot {
+  display: none;
+}
+.mapPanel .waitDot {
+  background: #c31866;
+  box-shadow:
+    0 0 0 7px #c3186630,
+    0 2px 7px #49062580;
+}
+@media (max-width: 560px) {
+  .expandedMap .exitText,
+  .expandedMap .report p {
+    display: none;
+  }
+  .expandedMap .mapBar button[aria-label] {
+    font-size: 19px;
+    line-height: 1;
+    width: 40px;
+  }
+  .expandedMap .mapDock,
+  .expandedMap .mapBar {
+    gap: 6px;
+    padding: 7px 8px;
+  }
+  .expandedMap .mapDock button {
+    font-size: 12px;
+    padding: 8px;
+    max-width: 92px;
+  }
+  .expandedMap .report strong,
+  .expandedMap .report div {
+    display: block;
+  }
+  .expandedMap .report strong:after {
+    content: none;
+  }
+  .expandedMap .report {
+    padding: 0 4px;
+    font-size: 11px;
+  }
+  .mapDock:not(.expandedMap .mapDock) {
+    flex-wrap: wrap;
+  }
+  .mapPanel:not(.expandedMap) .mapReports {
+    flex-basis: 100%;
+  }
+}
+.leaflet-tooltip.placeLabel,
+.leaflet-tooltip.waitingLabel {
+  font: 650 12px/1.2 system-ui;
+  white-space: normal;
+  width: max-content;
+  max-width: 130px;
+  border-radius: 7px;
+  padding: 4px 7px;
+  box-shadow: 0 1px 4px #1037301c;
+  pointer-events: none;
+  color: #163f40;
+  background: #ffffffed;
+  border: 1px solid #ceded9;
+}
+.leaflet-tooltip.waitingLabel {
+  background: #922050;
+  color: white;
+  border-color: white;
+}
+.leaflet-tooltip.placeLabel:before,
+.leaflet-tooltip.waitingLabel:before {
+  display: none;
+}
+.mapBar .endRide {
+  background: #ffca47;
+}
+.streetMap .leaflet-tile-pane {
+  filter: saturate(0.54) contrast(0.88) brightness(1.05);
+}
+.streetMap .stopDot {
+  box-shadow: 0 0 0 2px #fffc;
+}
+.streetMap .placeLabel {
+  background: white;
+}
+
+.demoSpeed {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #dce2dc;
+}
+.demoSpeed .mapActions {
+  margin-top: 7px;
+}
+.demoSpeed button:last-child {
+  background: #ffca47;
+}
+
+.waitingPicker {
+  padding: 14px;
+  border-radius: 12px;
+  background: #edf7f4;
+  color: #164844;
+  font-size: 13px;
+}
+.waitingPicker label {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.pickerActions {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+.pickerActions button {
+  margin: 0;
+  width: auto;
+  padding: 10px 15px;
+  min-height: 42px;
+  font-size: 14px;
+  border-radius: 24px;
+}
+.pickerActions button:nth-child(2) {
+  flex: 1;
+  color: white;
+  background: #105950;
+}
+.pickerActions button:disabled {
+  background: #d1dfdb;
+  color: #50655e;
+  cursor: not-allowed;
+}
+.expandedMap .waitingPicker {
+  border-radius: 0;
+}
+.waitingPicker > strong {
+  display: block;
+  font-size: 17px;
+  margin-bottom: 8px;
+}
+.waitingPicker .pickMethod,
+.waitingPicker .trackOnly {
+  margin: 0 0 8px;
+  min-height: 44px;
+  background: white;
+  border: 1px solid #b9c9c5;
+}
+.waitingPicker .trackOnly {
+  background: #105950;
+  color: white;
+  border-color: #105950;
+}
+.waitingPicker [aria-live]:not(:empty) {
+  font-weight: 600;
+  margin-top: 8px;
+}
+.stopMatches {
+  max-height: min(180px, 24dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: white;
+  border-radius: 10px;
+}
+.stopMatches button {
+  background: white;
+  margin: 0;
+  text-align: left;
+  border-bottom: 1px solid #e4eeec;
+  min-height: 44px;
+}
+.stopMatches button:hover,
+.stopMatches button:focus-visible {
+  background: #d5ede7;
+}
+.expandedMap .waitingPicker {
+  max-height: 62dvh;
+  overflow-y: auto;
+}
+
+.ridePreview .arrival {
+  font-size: 16px;
+  font-weight: 750;
+  margin: 5px 0 2px;
+  color: #095d50;
+}
+.arrival {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.distanceNote {
+  font-size: 11px;
+  margin-bottom: 5px;
+}
+.reportArrival span {
+  display: block;
+}
+.expandedMap .mapReports:has(.reportArrival) {
+  max-height: 94px;
+}

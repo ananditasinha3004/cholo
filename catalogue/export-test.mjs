@@ -27,6 +27,42 @@ try {
     (await db.query("select * from catalogue.verified_order")).rows.length,
     0,
   );
+  // Keep disconnected ways separate so the simulation cannot cross a gap.
+  const { elements } = JSON.parse(
+    read("catalogue/snapshots/osm-relation-15351819-v19-2026-12-27.json"),
+  );
+  const nodes = new Map(
+    elements.filter((e) => e.type === "node").map((e) => [e.id, e]),
+  );
+  const ways = new Map(
+    elements.filter((e) => e.type === "way").map((e) => [e.id, e.nodes]),
+  );
+  const { members } = elements.find(
+    (e) => e.type === "relation" && e.id === 15351819,
+  );
+  const point = (id) => [nodes.get(id).lat, nodes.get(id).lon];
+  const stopIds = members.filter((m) => m.role === "stop").map((m) => m.ref);
+  assert.deepEqual(
+    stopIds.map((id) => nodes.get(id).tags.name),
+    stops.map((s) => s.name),
+  );
+  const paths = [];
+  for (const member of members.filter((m) => m.type === "way")) {
+    const ids = ways.get(member.ref);
+    const last = paths.at(-1);
+    if (last?.at(-1) === ids[0]) last.push(...ids.slice(1));
+    else if (last?.at(-1) === ids.at(-1))
+      last.push(...ids.slice(0, -1).reverse());
+    else paths.push([...ids]);
+  }
+  const geometry =
+    JSON.stringify({
+      points: stopIds.map(point),
+      paths: paths.map((ids) => ids.map(point)),
+    }) + "\n";
+  const mapFile = "src/search/s9-map.json";
+  if (process.argv.includes("--check")) assert.equal(read(mapFile), geometry);
+  else writeFileSync(mapFile, geometry);
   const data =
     JSON.stringify({ number: "S-9", state: "draft", stops }, null, 2) + "\n";
   const file = "src/search/s9.json";
