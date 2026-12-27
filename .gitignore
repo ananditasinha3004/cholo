@@ -3,3 +3,4 @@ dist/
 .env*
 supabase/.temp/
 *.log
+/src/search/gtfs.local.json

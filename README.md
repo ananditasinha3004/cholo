@@ -18,7 +18,9 @@ The first draft covers 33 stops on S-9 from Karunamoyee to Jadavpur 8B. It is **
 
 **Phase 3 · Local search preview**
 
-After installing dependencies, run `npm run search` to open `/search.html`. Search for S9 or try Dhapa to Ruby, then swap stops to check the missing return direction. Only the S-9 draft is included. It is **awaiting verification**. The preview uses no location or hosted services and is excluded from the phone test production build.
+After installing dependencies, run `npm run search` to open `/search.html`. Search for S9 or try Dhapa to Ruby, then swap stops to check the missing return direction. Enter just one stop to find buses serving it. The repository includes only the OpenStreetMap S-9 draft. Every result is marked **Awaiting verification**.
+
+The preview can also read a separately prepared local GTFS draft from `src/search/gtfs.local.json`. This ignored file is optional. Keep the source downloads and generated data private. When available, the local catalogue opens by default and you can switch back to the OpenStreetMap draft. The preview uses no location or hosted services and is excluded from the phone test production build.
 
 Run `npm run test:search` to compare the fixture with a disposable catalogue and test all stop pairs. Run `npm run smoke:search` with Chrome and Playwright WebKit installed for mobile browser checks. Regenerate the fixture with `node catalogue/export-test.mjs` from the repository root. Proposed corrections stay separate.
 

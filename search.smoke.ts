@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from "node:fs";
 import { chromium, webkit } from "playwright";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
@@ -16,7 +17,70 @@ try {
       await page.goto(server.resolvedUrls!.local[0] + "search.html");
       const click = (name: string) =>
         page.getByRole("button", { name }).click();
-      await page.getByText("Awaiting verification").waitFor();
+      await page
+        .locator(".heading small")
+        .getByText("Awaiting verification")
+        .waitFor();
+      const path = "src/search/gtfs.local.json";
+      assert.equal(
+        await page.locator("select").count(),
+        existsSync(path) ? 1 : 0,
+      );
+      if (existsSync(path)) {
+        const feed = JSON.parse(readFileSync(path, "utf8"));
+        const expected = feed.patterns.filter(
+          (r: { number: string }) => r.number === "46B",
+        );
+        assert.ok(expected.length >= 2);
+        const cards = page.locator("article");
+        assert.equal(await cards.count(), 2);
+        assert.equal(
+          await page
+            .locator("article small")
+            .getByText("Awaiting verification")
+            .count(),
+          2,
+        );
+        await click("By bus number");
+        const number = page.locator("input");
+        await number.fill("46B");
+        await click("Search buses");
+        for (const [i, pattern] of expected.slice(0, 2).entries()) {
+          const card = cards.nth(i);
+          assert.equal(await card.locator("b").innerText(), "46B");
+          assert.equal(await card.locator("li").count(), pattern.ids.length);
+          assert.equal(
+            await card.locator("small").innerText(),
+            "Awaiting verification",
+          );
+        }
+        await number.fill("4");
+        await click("Search buses");
+        await click("Show more results");
+        assert.equal(await cards.count(), 20);
+        await click("By stops");
+        await page
+          .getByLabel("From", { exact: true })
+          .fill("Sealdah Railway Station");
+        await click("Search buses");
+        await page.locator("article .trip").first().waitFor();
+        await page.getByLabel("To", { exact: true }).fill("Lake Town");
+        for (let i = 0; i < 2; i++) {
+          await click("Search buses");
+          await page
+            .locator("article b")
+            .getByText("46B", { exact: true })
+            .first()
+            .waitFor();
+          assert.ok(
+            await page.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth,
+            ),
+          );
+          await click("Swap stops");
+        }
+        await page.locator("select").selectOption("osm");
+      }
       await page.getByLabel("From", { exact: true }).fill("Dhapa");
       await page.getByLabel("To", { exact: true }).fill("Ruby");
       await click("Search buses");
@@ -37,7 +101,14 @@ try {
       await page.locator("input").fill("s9");
       await click("Search buses");
       await page.getByText("S-9", { exact: true }).waitFor();
-      await page.getByText("Awaiting verification").waitFor();
+      await page
+        .locator(".heading small")
+        .getByText("Awaiting verification")
+        .waitFor();
+      assert.equal(
+        await page.locator("article small").innerText(),
+        "Awaiting verification",
+      );
       console.log(engine.name(), "passed");
     } finally {
       await browser.close();
