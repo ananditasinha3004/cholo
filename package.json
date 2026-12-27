@@ -7,7 +7,10 @@
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
     "phone": "tsx smoke.ts",
-    "test:catalogue": "node --test catalogue/catalogue.test.mjs"
+    "test:catalogue": "node --test catalogue/catalogue.test.mjs",
+    "search": "vite --open /search.html",
+    "test:search": "node catalogue/export-test.mjs --check && tsx --test search.test.ts",
+    "smoke:search": "tsx search.smoke.ts"
   },
   "keywords": [],
   "author": "",

@@ -1,0 +1,138 @@
+{
+  "number": "S-9",
+  "state": "draft",
+  "stops": [
+    {
+      "name": "Karunamoyee",
+      "aliases": []
+    },
+    {
+      "name": "Karunamoyee 1",
+      "aliases": []
+    },
+    {
+      "name": "FE Block",
+      "aliases": []
+    },
+    {
+      "name": "FD Block",
+      "aliases": []
+    },
+    {
+      "name": "GD Island",
+      "aliases": []
+    },
+    {
+      "name": "Bijan Bhavan",
+      "aliases": []
+    },
+    {
+      "name": "Salt Lake Stadium",
+      "aliases": []
+    },
+    {
+      "name": "Paribesh Bhavan",
+      "aliases": []
+    },
+    {
+      "name": "Chingrighata (Evening)",
+      "aliases": []
+    },
+    {
+      "name": "Metropolitan",
+      "aliases": []
+    },
+    {
+      "name": "Dhapa",
+      "aliases": []
+    },
+    {
+      "name": "Bus stop",
+      "aliases": []
+    },
+    {
+      "name": "Uttara Panchanna Gram",
+      "aliases": []
+    },
+    {
+      "name": "Panchana Gram",
+      "aliases": []
+    },
+    {
+      "name": "VIP Bazar",
+      "aliases": []
+    },
+    {
+      "name": "Tagore Park",
+      "aliases": []
+    },
+    {
+      "name": "Ruby",
+      "aliases": []
+    },
+    {
+      "name": "Kalikapur",
+      "aliases": []
+    },
+    {
+      "name": "Singha Bari",
+      "aliases": []
+    },
+    {
+      "name": "Metro Cash & Carry",
+      "aliases": []
+    },
+    {
+      "name": "Medica",
+      "aliases": []
+    },
+    {
+      "name": "Mukundapur",
+      "aliases": []
+    },
+    {
+      "name": "Ajoynagar",
+      "aliases": []
+    },
+    {
+      "name": "Survey Park",
+      "aliases": []
+    },
+    {
+      "name": "Jora Bridge (Santoshpur)",
+      "aliases": []
+    },
+    {
+      "name": "Shining Residency",
+      "aliases": []
+    },
+    {
+      "name": "Santoshpur Lake Pally Bus Stop",
+      "aliases": []
+    },
+    {
+      "name": "Santoshpur Modern Girls School",
+      "aliases": []
+    },
+    {
+      "name": "Santoshpur Bot Tala",
+      "aliases": []
+    },
+    {
+      "name": "Sukanata Setu",
+      "aliases": []
+    },
+    {
+      "name": "Sulekha",
+      "aliases": []
+    },
+    {
+      "name": "KPC Hospital",
+      "aliases": []
+    },
+    {
+      "name": "Jadavpur 8B",
+      "aliases": []
+    }
+  ]
+}
