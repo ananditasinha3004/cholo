@@ -6,7 +6,8 @@
     "test": "tsx --test test.ts",
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
-    "phone": "tsx smoke.ts"
+    "phone": "tsx smoke.ts",
+    "test:catalogue": "node --test catalogue/catalogue.test.mjs"
   },
   "keywords": [],
   "author": "",

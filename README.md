@@ -1,4 +1,10 @@
-# Cholo · Phase 1
+# Cholo
+
+## Phase 2 route catalogue
+
+[Review the S-9 draft](catalogue/README.md) or [download the blank checklist](catalogue/S-9-checklist.pdf). The 33 stops from Karunamoyee to Jadavpur 8B await independent verification. Run `npm run test:catalogue` after `npm ci`. Keep completed forms and local databases outside Git.
+
+## Phase 1
 ## Deployment checklist for the coding agent
 
 - Publish only this directory as repository root. Exclude .env files, generated files, test records and credentials. Use Render static hosting with automatic deployment and previews off. Build with npm ci && npm run build and publish dist. Set VITE_TRACKER_URL to the public HTTPS Supabase function endpoint ending /functions/v1/tracker before building. No frontend keys required.
