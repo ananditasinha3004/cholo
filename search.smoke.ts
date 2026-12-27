@@ -41,6 +41,69 @@ try {
             .count(),
           2,
         );
+        const requests: string[] = [];
+        page.on("request", (req) => {
+          if (!req.url().startsWith(server.resolvedUrls!.local[0]))
+            requests.push(req.url());
+        });
+        for (const bus of ["S-9", "46B"]) {
+          await page
+            .locator(".pilots button")
+            .getByText(bus, { exact: true })
+            .click();
+          const patterns = feed.patterns.filter(
+            (r: { number: string }) => r.number === bus,
+          );
+          assert.equal(patterns.length, 2);
+          for (const [i, pattern] of patterns.entries()) {
+            const card = cards.nth(i);
+            await card.getByText("View stop map").click();
+            const panel = card.locator(".mapPanel");
+            await panel.getByText("No live buses currently shared").waitFor();
+            assert.ok(
+              (await panel.innerText()).includes("Awaiting verification"),
+            );
+            assert.equal(
+              await panel.locator(".stopDot").count(),
+              pattern.ids.length,
+            );
+            assert.equal(
+              await panel.locator(".leaflet-overlay-pane path").count(),
+              0,
+            );
+            await panel.locator("select").selectOption("3");
+            await click("Wait at selected stop");
+            const coords = feed.coordinates[pattern.ids[3]]
+              .map((n: number) => n.toFixed(5))
+              .join(", ");
+            assert.ok(
+              (await panel.locator(".waiting").innerText()).includes(coords),
+            );
+            await click("Clear point");
+            await panel
+              .locator(".stopMap")
+              .click({ position: { x: 70, y: 130 } });
+            await panel.locator(".waiting").waitFor();
+            await click("Fit route");
+            assert.ok(
+              await page.evaluate(
+                () => document.documentElement.scrollWidth <= innerWidth,
+              ),
+            );
+            await click("Close map");
+            await card.getByText("View stop map").click();
+            assert.equal(await panel.locator(".waiting").count(), 0);
+            await click("Close map");
+          }
+        }
+        assert.deepEqual(requests, []);
+        await page.route("https://tile.openstreetmap.org/**", (r) => r.abort());
+        await cards.first().getByText("View stop map").click();
+        await click("Load streets");
+        await page.getByText(/Some street tiles/).waitFor();
+        await page.getByText("OpenStreetMap contributors").first().waitFor();
+        await click("Hide streets");
+        await click("Close map");
         await click("By bus number");
         const number = page.locator("input");
         await number.fill("46B");

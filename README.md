@@ -24,6 +24,12 @@ The preview can also read a separately prepared local GTFS draft from `src/searc
 
 Run `npm run test:search` to compare the fixture with a disposable catalogue and test all stop pairs. Run `npm run smoke:search` with Chrome and Playwright WebKit installed for mobile browser checks. Regenerate the fixture with `node catalogue/export-test.mjs` from the repository root. Proposed corrections stay separate.
 
+**Phase 4 · Local stop maps**
+
+With the private draft installed, choose 46B or S-9 under Test maps and open a direction. The optional `coordinates` field maps stop IDs to numeric latitude and longitude pairs. Missing coordinates leave the ordered list available. All stops and directions remain **Awaiting verification**. No route line or live buses are shown.
+
+Zoom in for stop numbers. Tap the map or choose a stop to set a temporary waiting point. Closing the map clears it. The preview never requests device location. Street tiles are off by default. Choosing Load streets requests the visible map area from OpenStreetMap, including when you pan or zoom. See the [tile policy](https://operations.osmfoundation.org/policies/tiles/) before any wider use. Keep the development server on localhost.
+
 ## Run locally
 
 With Node.js and npm installed, clone the repository and run the checks from its root.

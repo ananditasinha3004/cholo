@@ -1,4 +1,5 @@
-import { local } from "./local";
+import { RouteMap } from "./RouteMap";
+import { local, pilots } from "./local";
 import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import draft from "./s9.json";
@@ -177,6 +178,24 @@ function App() {
           Search buses <span>→</span>
         </button>
       </form>
+      {gtfs && (
+        <div className="pilots">
+          Test maps
+          {pilots.map((bus) => (
+            <button
+              key={bus}
+              onClick={() => {
+                setPlaces(false);
+                setNumber(bus);
+                setSubmitted({ mode: "number", number: bus });
+                setLimit(10);
+              }}
+            >
+              {bus}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="heading">
         <h2>
           {submitted
@@ -228,6 +247,9 @@ function App() {
                       at <strong>{stops[end].name}</strong> after {end - start}{" "}
                       {end - start === 1 ? "stop" : "stops"}.
                     </div>
+                  )}
+                  {gtfs && pilots.includes(route.number) && (
+                    <RouteMap route={route} start={start} end={end} />
                   )}
                   <details open={trip && result.length === 1}>
                     <summary>View all {stops.length} stops</summary>
