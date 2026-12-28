@@ -3,6 +3,7 @@ import { directStops, suggest, type indexStops } from "./suggestions";
 import type { Route } from "./search";
 
 export function PlaceInput({
+  nearby = false,
   origin,
   routes,
   index,
@@ -10,6 +11,7 @@ export function PlaceInput({
   other,
   change,
 }: {
+  nearby?: boolean;
   origin: boolean;
   routes: Route[];
   index: ReturnType<typeof indexStops>;
@@ -39,7 +41,7 @@ export function PlaceInput({
     [index, value, direct, open],
   );
   const visible = open && !!value.trim();
-  const label = origin ? "From" : "To";
+  const label = nearby ? "Search around a stop" : origin ? "From" : "To";
   function close() {
     setOpen(false);
     setActive(-1);

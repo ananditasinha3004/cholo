@@ -359,3 +359,71 @@ test("direct suggestions respect stop order in both fields and keep exact names 
     "Karunamoyee",
   );
 });
+
+import { closest, locations } from "./src/search/distance";
+const line = (number: string, ...ids: string[]) => ({
+  number,
+  stops: ids.map((id) => ({ name: id.split(".")[0], id, aliases: [] })),
+});
+test("direct journeys precede changes and each pair uses its shortest shared transfer", () => {
+  const first = line("1", "A", "X", "Y"),
+    second = line("2", "X", "Z", "Y", "B"),
+    direct = line("3", "A", "C", "B");
+  const q = { mode: "places", from: "A", to: "B" } as const;
+  assert.deepEqual(search([first, second, direct], q), [
+    { route: direct, start: 0, end: 2 },
+    {
+      route: first,
+      start: 0,
+      end: 2,
+      second: { route: second, start: 2, end: 3 },
+    },
+  ]);
+  assert.deepEqual(search([first, second], q), [
+    {
+      route: first,
+      start: 0,
+      end: 2,
+      second: { route: second, start: 2, end: 3 },
+    },
+  ]);
+});
+test("changes reject reversed legs, different platforms with identical names and same buses", () => {
+  for (const routes of [
+    [line("1", "X", "A"), line("2", "X", "B")],
+    [line("1", "A", "X"), line("2", "B", "X")],
+    [line("1", "A", "X.1"), line("2", "X.2", "B")],
+    [line("1", "A", "X"), line("1", "X", "B")],
+  ])
+    assert.match(
+      String(search(routes, { mode: "places", from: "A", to: "B" })),
+      /No direct/,
+    );
+});
+test("nearby names combine only buses within range and sort by nearest distance", () => {
+  const stops = locations(
+    [line("1", "X", "A"), line("2", "A", "X.2"), line("3", "Y")],
+    (r) =>
+      r.number === "1"
+        ? [
+            [0, 0.004],
+            [0, 0],
+          ]
+        : r.number === "2"
+          ? [
+              [0, 0],
+              [0, 0.02],
+            ]
+          : undefined,
+  );
+  const results = closest(stops, [0, 0], 500);
+  assert.deepEqual(
+    results.map((r) => [r.name, [...r.buses]]),
+    [
+      ["A", ["1", "2"]],
+      ["X", ["1"]],
+    ],
+  );
+  assert.equal(Math.round(results[1].distance), 445);
+  assert.deepEqual(closest(stops, [1, 1], 500), []);
+});

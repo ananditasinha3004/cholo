@@ -11,7 +11,72 @@ export type Query =
   | { mode: "places"; from: string; to: string }
   | { mode: "stop"; value: string };
 export const key = (s: string) => s.toLowerCase().replace(/[\s-]+/g, "");
-export function search(routes: Route[], query: Query) {
+export type Leg = { route: Route; start: number; end: number };
+export type Journey = Leg & { second?: Leg };
+export const lengthOf = (leg: Leg) => leg.end - leg.start;
+
+function plan(routes: Route[], from: string, to: string) {
+  const direct: Journey[] = [];
+  const arrivals = new Map<string, Leg[]>();
+  const departures: Leg[] = [];
+  for (const route of routes) {
+    let start = -1;
+    let best: Leg | undefined;
+    const outgoing: Leg[] = [];
+    route.stops.forEach(({ name, id }, end) => {
+      if (name === from) start = end;
+      else if (start >= 0) {
+        const leg = { route, start, end };
+        if (name === to) {
+          if (!best || lengthOf(leg) < lengthOf(best)) best = leg;
+          start = -1;
+        } else if (id) outgoing.push(leg);
+      }
+    });
+    // A bus serving both endpoints is already represented in the direct list.
+    if (best) {
+      direct.push(best);
+      continue;
+    }
+    for (const leg of outgoing) {
+      const id = route.stops[leg.end].id!;
+      const list = arrivals.get(id) ?? [];
+      list.push(leg);
+      arrivals.set(id, list);
+    }
+    let end = -1;
+    for (let i = route.stops.length - 1; i >= 0; i--) {
+      const stop = route.stops[i];
+      if (stop.name === to) end = i;
+      else if (stop.name === from) end = -1;
+      else if (end > i && stop.id) departures.push({ route, start: i, end });
+    }
+  }
+  const changes = new Map<Route, Map<Route, Leg & { second: Leg }>>();
+  const total = (j: Leg & { second: Leg }) => lengthOf(j) + lengthOf(j.second);
+  for (const second of departures) {
+    const id = second.route.stops[second.start].id!;
+    for (const first of arrivals.get(id) ?? []) {
+      if (key(first.route.number) === key(second.route.number)) continue;
+      const choices =
+        changes.get(first.route) ?? new Map<Route, Leg & { second: Leg }>();
+      const prev = choices.get(second.route);
+      const option = { ...first, second };
+      if (!prev || total(option) < total(prev))
+        choices.set(second.route, option);
+      changes.set(first.route, choices);
+    }
+  }
+  return direct
+    .sort((a, b) => lengthOf(a) - lengthOf(b))
+    .concat(
+      [...changes.values()]
+        .flatMap((m) => [...m.values()])
+        .sort((a, b) => total(a) - total(b)),
+    );
+}
+
+export function search(routes: Route[], query: Query): Journey[] | string {
   if (query.mode === "number") {
     const term = key(query.number);
     if (!term) return "Enter a bus number.";
@@ -69,12 +134,8 @@ export function search(routes: Route[], query: Query) {
   const [a] = from,
     [b] = to;
   if (a === b) return "Choose two different stops.";
-  const matches = routes.flatMap((route) => {
-    const start = route.stops.findIndex((s) => s.name === a);
-    const end = route.stops.findIndex((s, i) => i > start && s.name === b);
-    return start >= 0 && end > start ? [{ route, start, end }] : [];
-  });
-  return matches.length
-    ? matches.sort((a, b) => a.end - a.start - (b.end - b.start))
-    : "No direct bus in this direction in the test catalogue.";
+  const journeys = plan(routes, a, b);
+  return journeys.length
+    ? journeys
+    : "No direct bus or one-change journey in this direction in the test catalogue.";
 }

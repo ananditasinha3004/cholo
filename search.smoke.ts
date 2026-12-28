@@ -77,6 +77,58 @@ try {
       await touch.reload();
       if (hasFeed) await catalogue.selectOption("osm");
       assert.equal(await recent.count(), 0);
+      await touch.evaluate(() => {
+        let calls = 0;
+        Object.defineProperty(navigator.geolocation, "getCurrentPosition", {
+          value(success: Function, fail: Function) {
+            if (++calls === 1) fail({ code: 1 });
+            else
+              success({
+                coords: {
+                  latitude: 22.5859945,
+                  longitude: 88.4209109,
+                  accuracy: 15,
+                },
+              });
+          },
+        });
+      });
+      const tapButton = (name: string | RegExp) =>
+        touch.getByRole("button", { name, exact: true }).tap();
+      await tapButton("Nearby");
+      await tapButton(/Use my location/);
+      await touch.getByText(/Location unavailable/).waitFor();
+      const around = touch.getByLabel("Search around a stop", { exact: true });
+      await around.fill("Dhapa");
+      await around.press("Enter");
+      const nearest = touch.locator(".station").first();
+      await nearest.getByText("Dhapa", { exact: true }).waitFor();
+      await tapButton(/Use my location/);
+      await nearest.getByText("Karunamoyee", { exact: true }).waitFor();
+      await tapButton("500 m");
+      await nearest.getByText("Start here").tap();
+      assert.equal(await fromField.inputValue(), "Karunamoyee");
+      if (hasFeed) {
+        await catalogue.selectOption("gtfs");
+        await fromField.fill("Sealdah Railway Station");
+        await toField.fill("Salt Lake Stadium");
+        await touch.locator(".submit").tap();
+        const connection = touch.locator(".connection").first();
+        await connection.locator(".overview").tap();
+        await connection.locator("article").last().waitFor();
+        assert.equal(await connection.locator(".trip").count(), 2);
+        assert.ok(
+          await touch.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+        await toField.fill("Lake Town");
+        await touch.locator(".submit").tap();
+        await tapButton(/^1 change/);
+        await connection.waitFor();
+        await tapButton(/^Direct/);
+        assert.equal(await connection.count(), 0);
+      }
       await touch.close();
 
       const context = await browser.newContext({

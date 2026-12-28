@@ -19,6 +19,12 @@ npm run search
 
 The browser opens `/search.html`. Search for **S9** by bus number or try **Dhapa** to **Ruby** under **By stops**. Enter one stop to see all routes serving it. With two stops, Cholo checks the order. Swapping Dhapa and Ruby shows the missing return direction in the included draft.
 
+### Journey planner and nearby stops
+
+With the local Kolkata catalogue, try **Sealdah Railway Station** to **Salt Lake Stadium**. The planner groups direct and one-change journeys and sorts each by stops travelled. Expand a connection to see both route cards. Changes require different bus numbers and the same stop ID in the correct order on both routes. The planner keeps the shortest option per pair of route patterns. It excludes walking transfers and has no schedule or wait-time information. The single-route S-9 catalogue only supports direct journeys.
+
+Under **Nearby**, enter a listed stop or choose **Use my location** for a one-time browser location request. Coordinates stay in memory on the device. Choose 500 m, 1 km or 2 km for straight-line distances. Searching around a name uses its first listed point. Results group matching names and show the distance to the closest point in range. **Start here** fills in the origin. **All buses at stop** searches the whole catalogue by name. As with other searches, the browser can remember the stop name.
+
 ### Stop suggestions
 
 Under **By stops**, type a stop or landmark from the selected catalogue. Suggestions support aliases, word prefixes in any order and common abbreviations like “KPC hosp”. Use the arrow keys and Enter or tap a suggestion. Escape closes the list. A **Similar spelling** suggestion requires explicit selection. With one listed endpoint filled in, **Direct route** indicates the stops appear in order in a draft route. This is not a live service guarantee. The waiting-stop picker uses the same name matching within a single route.
