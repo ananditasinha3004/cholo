@@ -4,3 +4,4 @@ dist/
 supabase/.temp/
 *.log
 /src/search/gtfs.local.json
+/feedback/directions.json

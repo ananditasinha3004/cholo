@@ -30,7 +30,7 @@ type Feed = {
 };
 
 // Only accept catalogue identifiers from the browser. Derive the description from the local source.
-export function catalogue(root: string) {
+export function catalogue(root: string, feedPath?: string) {
   const folder = join(root, "src", "search");
   const osm = JSON.parse(readFileSync(join(folder, "s9.json"), "utf8"));
   const directions = new Map<string, Direction>([
@@ -42,7 +42,7 @@ export function catalogue(root: string) {
       },
     ],
   ]);
-  const path = join(folder, "gtfs.local.json");
+  const path = feedPath ?? join(folder, "gtfs.local.json");
   let loaded = false;
   return (source: string, id: string) => {
     if (source === "gtfs" && !loaded && existsSync(path)) {
