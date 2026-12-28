@@ -5,8 +5,15 @@
     "moduleResolution": "bundler",
     "strict": true,
     "jsx": "react-jsx",
-    "types": ["vite/client"],
+    "types": ["vite/client", "node"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["src", "supabase/functions/tracker/handler.ts"]
+  "include": [
+    "vite.config.ts",
+    "feedback",
+    "src",
+    "supabase/functions/tracker/handler.ts"
+  ]
 }

@@ -1,10 +1,15 @@
+import { PlaceInput } from "./PlaceInput";
+import { indexStops } from "./suggestions";
+import { useHistory, queryTitle, remember } from "./recent";
+import { routeKey, useFavourites } from "./favourites";
 import { SharingPreview } from "./sharing";
+import { RouteReport } from "./RouteReport";
 import { RouteMap } from "./RouteMap";
 import { local, osmRoute } from "./local";
 import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import { key, search, type Query } from "./search";
+import { key, search, type Query, type Route } from "./search";
 import "./style.css";
 
 function Bus() {
@@ -28,26 +33,63 @@ const osm = [osmRoute];
 function App() {
   const [gtfs, setGtfs] = useState(local.length > 0);
   const routes = gtfs ? local : osm;
+  const [report, setReport] = useState<Route | null>(null);
   const [places, setPlaces] = useState(true);
   const [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
     [number, setNumber] = useState("");
-  const [submitted, setSubmitted] = useState<Query | null>(null);
-  const [limit, setLimit] = useState(10);
-  const names = useMemo(
-    () =>
-      Array.from(
-        new Set(routes.flatMap((r) => r.stops.map((s) => s.name))),
-      ).sort(),
-    [routes],
+  const [selection, setSelection] = useState<{
+    query: Query;
+    result: ReturnType<typeof search>;
+  } | null>(null);
+  const [showSaved, setShowSaved] = useState(false);
+  const saved = useFavourites();
+  const history = useHistory(gtfs);
+  const [recentOpen, setRecentOpen] = useState(false);
+  function runSearch(next: Query) {
+    setRecentOpen(false);
+    setLimit(10);
+    const result = search(routes, next);
+    setSelection({ query: next, result });
+    setShowSaved(false);
+    if (typeof result !== "string")
+      history.update(remember(history.items, next));
+  }
+  function repeat(next: Query) {
+    setPlaces(next.mode !== "number");
+    if (next.mode === "number") setNumber(next.number);
+    else {
+      setFrom(next.mode === "places" ? next.from : next.value);
+      setTo(next.mode === "places" ? next.to : "");
+    }
+    runSearch(next);
+  }
+  const favourites = useMemo(
+    () => routes.filter((route) => saved.ids.has(routeKey(route, gtfs))),
+    [routes, saved.ids, gtfs],
   );
+  const submitted = showSaved ? null : selection?.query;
+  function resetResults() {
+    setShowSaved(false);
+    setSelection(null);
+  }
+  const [limit, setLimit] = useState(10);
+  const names = useMemo(() => indexStops(routes), [routes]);
   const numbers = useMemo(
     () => Array.from(new Set(routes.map((r) => r.number))),
     [routes],
   );
   const result = useMemo(
-    () => search(routes, submitted ?? { mode: "number", number: "S-9" }),
-    [routes, submitted],
+    () =>
+      showSaved
+        ? favourites.map((route) => ({
+            route,
+            start: 0,
+            end: route.stops.length - 1,
+          }))
+        : (selection?.result ??
+          search(routes, { mode: "number", number: "S-9" })),
+    [routes, selection, showSaved, favourites],
   );
   function options(list: string[], input: string) {
     const term = key(input);
@@ -62,19 +104,17 @@ function App() {
   }
   function field(origin: boolean) {
     return (
-      <label>
-        {origin ? "From" : "To"}
-        <input
-          autoComplete="off"
-          list={origin ? "origins" : "destinations"}
-          placeholder={origin ? "Starting stop" : "Destination (optional)"}
-          value={origin ? from : to}
-          onChange={(e) => {
-            (origin ? setFrom : setTo)(e.target.value);
-            setSubmitted(null);
-          }}
-        />
-      </label>
+      <PlaceInput
+        origin={origin}
+        routes={routes}
+        index={names}
+        value={origin ? from : to}
+        other={origin ? to : from}
+        change={(value) => {
+          (origin ? setFrom : setTo)(value);
+          resetResults();
+        }}
+      />
     );
   }
   return (
@@ -95,7 +135,8 @@ function App() {
               value={gtfs ? "gtfs" : "osm"}
               onChange={(e) => {
                 setGtfs(e.target.value === "gtfs");
-                setSubmitted(null);
+                setRecentOpen(false);
+                resetResults();
                 setFrom("");
                 setTo("");
                 setNumber("");
@@ -114,13 +155,12 @@ function App() {
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            setLimit(10);
-            setSubmitted(
+            runSearch(
               places
                 ? from.trim() && to.trim()
-                  ? { mode: "places", from, to }
-                  : { mode: "stop", value: from.trim() || to }
-                : { mode: "number", number },
+                  ? { mode: "places", from: from.trim(), to: to.trim() }
+                  : { mode: "stop", value: from.trim() || to.trim() }
+                : { mode: "number", number: number.trim() },
             );
           }}
         >
@@ -132,7 +172,7 @@ function App() {
                 aria-pressed={places === (i === 0)}
                 onClick={() => {
                   setPlaces(i === 0);
-                  setSubmitted(null);
+                  resetResults();
                 }}
               >
                 {name}
@@ -149,14 +189,12 @@ function App() {
                 onClick={() => {
                   setFrom(to);
                   setTo(from);
-                  setSubmitted(null);
+                  resetResults();
                 }}
               >
                 ⇅
               </button>
               {field(false)}
-              <datalist id="origins">{options(names, from)}</datalist>
-              <datalist id="destinations">{options(names, to)}</datalist>
               <p>
                 Enter one stop to find buses there, or two for a direct journey.
               </p>
@@ -166,11 +204,13 @@ function App() {
               Bus number
               <input
                 value={number}
+                maxLength={160}
+                autoComplete="off"
                 list="numbers"
                 placeholder="Try S-9"
                 onChange={(e) => {
                   setNumber(e.target.value);
-                  setSubmitted(null);
+                  resetResults();
                 }}
               />
               <datalist id="numbers">{options(numbers, number)}</datalist>
@@ -179,6 +219,65 @@ function App() {
           <button className="submit">
             Search buses <span>→</span>
           </button>
+          <div className="history">
+            {history.items.length > 0 ? (
+              <>
+                <button
+                  type="button"
+                  className="recentToggle"
+                  aria-expanded={recentOpen}
+                  onClick={() => setRecentOpen(!recentOpen)}
+                >
+                  Recent searches ({history.items.length}){" "}
+                  <span aria-hidden="true">{recentOpen ? "−" : "+"}</span>
+                </button>
+                {recentOpen && (
+                  <>
+                    {history.items.map((item, i) => (
+                      <div className="recentRow" key={JSON.stringify(item)}>
+                        <button type="button" onClick={() => repeat(item)}>
+                          {queryTitle(item)}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={"Remove " + queryTitle(item)}
+                          onClick={() =>
+                            history.update(
+                              history.items.filter((_, j) => j !== i),
+                            )
+                          }
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                    <div className="historyInfo">
+                      <span>
+                        {history.temporary
+                          ? "This tab only"
+                          : "This browser only"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          history.update([]);
+                          setRecentOpen(false);
+                        }}
+                      >
+                        Clear recent searches
+                      </button>
+                    </div>
+                  </>
+                )}
+              </>
+            ) : (
+              <div className="historyInfo">
+                {history.temporary
+                  ? "Recent searches stay in this tab."
+                  : "Your last 5 successful searches stay in this browser."}
+              </div>
+            )}
+          </div>
         </form>
         {gtfs && (
           <div className="pilots">
@@ -187,10 +286,7 @@ function App() {
               <button
                 key={bus}
                 onClick={() => {
-                  setPlaces(false);
-                  setNumber(bus);
-                  setSubmitted({ mode: "number", number: bus });
-                  setLimit(10);
+                  repeat({ mode: "number", number: bus });
                 }}
               >
                 {bus}
@@ -198,31 +294,58 @@ function App() {
             ))}
           </div>
         )}
+        <div className="favourites">
+          <button
+            type="button"
+            aria-pressed={showSaved}
+            onClick={() => setShowSaved(!showSaved)}
+          >
+            <span aria-hidden="true">★</span>{" "}
+            {showSaved
+              ? "Back to search results"
+              : "Saved routes (" + favourites.length + ")"}
+          </button>
+          {saved.temporary && (
+            <p role="status">
+              Browser storage unavailable. Changes last only in this tab.
+            </p>
+          )}
+          {showSaved && !saved.temporary && (
+            <p>Saved in this browser for the selected catalogue.</p>
+          )}
+        </div>
         <div className="heading">
           <h2>
-            {submitted
-              ? typeof result === "string"
-                ? "Search results"
-                : result.length + " results"
-              : gtfs
-                ? "Explore S-9"
-                : "Test route"}
+            {showSaved
+              ? "Saved routes"
+              : submitted
+                ? typeof result === "string"
+                  ? "Search results"
+                  : result.length + " results"
+                : gtfs
+                  ? "Explore S-9"
+                  : "Test route"}
           </h2>
           <small>Awaiting verification</small>
         </div>
         <section aria-live="polite">
-          {typeof result === "string" ? (
+          {showSaved && !favourites.length ? (
+            <article>
+              No saved routes in this catalogue yet. Choose “Save route” on a
+              bus to keep that direction here.
+            </article>
+          ) : typeof result === "string" ? (
             <article>{result}</article>
           ) : (
             result
-              .slice(0, submitted ? limit : 2)
-              .map(({ route, start, end }, index) => {
+              .slice(0, showSaved ? undefined : submitted ? limit : 2)
+              .map(({ route, start, end }) => {
+                const id = routeKey(route, gtfs);
+                const stored = saved.ids.has(id);
                 const { stops } = route;
                 const trip = submitted?.mode === "places";
                 return (
-                  <article
-                    key={String(gtfs) + JSON.stringify(submitted) + index}
-                  >
+                  <article key={JSON.stringify(submitted) + id}>
                     <div className="meta">
                       <span>
                         {gtfs ? "GTFS · " + route.agency : "OpenStreetMap"}
@@ -239,6 +362,51 @@ function App() {
                           {stops.length} stops{!gtfs && " · One direction only"}
                         </p>
                       </div>
+                    </div>
+                    <div className="routeTools">
+                      <button
+                        className="saveRoute"
+                        type="button"
+                        aria-label={
+                          "Save route " +
+                          route.number +
+                          " towards " +
+                          stops.at(-1)?.name
+                        }
+                        aria-pressed={stored}
+                        onClick={() => saved.toggle(id)}
+                      >
+                        <span aria-hidden="true">{stored ? "★" : "☆"}</span>{" "}
+                        {stored ? "Saved · Remove" : "Save route"}
+                      </button>
+                      {import.meta.env.DEV && (
+                        <button
+                          type="button"
+                          className="reportRouteButton"
+                          aria-haspopup="dialog"
+                          aria-label={
+                            "Report error on " +
+                            route.number +
+                            " towards " +
+                            stops.at(-1)?.name
+                          }
+                          onClick={() => setReport(route)}
+                        >
+                          <svg
+                            aria-hidden="true"
+                            width="16"
+                            height="16"
+                            viewBox="0 0 20 20"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M3 18V3q3-2 7 0t7 0v9q-3 2-7 0t-7 0" />
+                          </svg>
+                          Report error
+                        </button>
+                      )}
                     </div>
                     {submitted?.mode === "stop" && (
                       <div className="trip">
@@ -311,6 +479,13 @@ function App() {
           )}
         </section>
       </SharingPreview>
+      {import.meta.env.DEV && report && (
+        <RouteReport
+          route={report}
+          gtfs={gtfs}
+          onClose={() => setReport(null)}
+        />
+      )}
     </main>
   );
 }

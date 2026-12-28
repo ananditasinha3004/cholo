@@ -1,3 +1,4 @@
+import { indexStops, suggest } from "./suggestions";
 type Stop = { name: string; aliases: string[]; id?: string };
 export type Route = {
   number: string;
@@ -36,7 +37,14 @@ export function search(routes: Route[], query: Query) {
         else if (v.includes(term)) partial.add(s.name);
       }
     }
-    return exact.size ? exact : partial;
+    if (exact.size || partial.size) return exact.size ? exact : partial;
+    // Accept abbreviated or reordered words but never choose a spelling correction.
+    const matches = suggest(indexStops(routes), value).filter((m) => !m.close);
+    return new Set(
+      matches
+        .filter((m) => matches[0].rank !== 0 || m.rank === 0)
+        .map((m) => m.name),
+    );
   }
   if (query.mode === "stop") {
     if (!key(query.value)) return "Enter a stop name.";

@@ -101,9 +101,9 @@ input {
   gap: 22px;
 }
 .swap {
-  position: absolute;
-  right: 6px;
-  top: calc(50% - 7px);
+  position: relative;
+  justify-self: end;
+  margin: -20px 6px -20px 0;
   width: 40px;
   height: 40px;
   padding: 0;
@@ -263,9 +263,6 @@ article {
 }
 .fields p {
   margin: -10px 0 0;
-}
-.swap {
-  top: 75px;
 }
 .heading {
   flex-wrap: wrap;
@@ -805,4 +802,234 @@ article {
 }
 .expandedMap .mapReports:has(.reportArrival) {
   max-height: 94px;
+}
+
+.favourites {
+  margin-top: 14px;
+}
+.favourites button,
+.saveRoute {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  min-height: 44px;
+  padding: 6px 13px;
+  font-size: 14px;
+  border: 1px solid #bed0c8;
+  color: #124b48;
+  background: #fff;
+}
+.saveRoute {
+  margin-top: 12px;
+}
+.favourites button[aria-pressed="true"],
+.saveRoute[aria-pressed="true"] {
+  background: #fff4d2;
+  border-color: #edd07b;
+  color: #634000;
+}
+.favourites span,
+.saveRoute span {
+  font-size: 19px;
+  line-height: 1;
+}
+
+.placeField {
+  min-width: 0;
+}
+.placeOptions {
+  margin-top: 5px;
+  background: white;
+  max-height: min(245px, 35dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #b9c9c5;
+  border-radius: 11px;
+}
+.placeOptions [role="option"],
+.recentRow,
+.historyInfo,
+.history .recentToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.placeOptions [role="option"] {
+  min-height: 46px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.placeOptions [role="option"] + [role="option"],
+.recentRow,
+.historyInfo:has(button) {
+  border-top: 1px solid #e4eae6;
+}
+.placeOptions [role="option"]:hover,
+.placeOptions [aria-selected="true"],
+.recentRow button:hover {
+  background: #edf6ef;
+}
+.placeOptions span + span {
+  color: #12605c;
+  font-size: 12px;
+  font-weight: 600;
+  flex: none;
+}
+.placeHint,
+.historyInfo {
+  color: #4b6262;
+  font-size: 13px;
+  margin-top: 10px;
+}
+.history button {
+  background: transparent;
+  color: #12605c;
+  min-height: 44px;
+  padding: 6px 0;
+  text-align: left;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.history .recentToggle {
+  margin-top: 5px;
+}
+.recentToggle span {
+  font-size: 21px;
+}
+.recentRow button + button {
+  font-size: 22px;
+  width: 44px;
+  text-align: center;
+  flex: none;
+}
+.historyInfo button {
+  width: auto;
+  font-size: 13px;
+}
+.historyInfo:has(button) {
+  margin-top: 0;
+}
+
+.routeTools,
+.reportActions,
+.reportRoute,
+.reportRouteButton,
+.reportHint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.routeTools {
+  margin-top: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.routeTools .saveRoute {
+  margin: 0;
+}
+.reportRouteButton {
+  background: transparent;
+  color: #425f60;
+  font-size: 14px;
+  width: auto;
+  min-height: 44px;
+  padding: 6px 4px;
+}
+.reportRouteButton:hover {
+  color: #00645b;
+  text-decoration: underline;
+}
+.reportDialog {
+  width: min(430px, calc(100% - 24px));
+  max-height: 92dvh;
+  overflow: auto;
+  border: 0;
+  border-radius: 20px;
+  padding: 20px;
+  color: inherit;
+  box-shadow: 0 14px 50px #0a292b40;
+  overscroll-behavior: contain;
+}
+.reportDialog::backdrop {
+  background: #0c2c31a6;
+}
+.reportDialog h2 {
+  font-size: 22px;
+  letter-spacing: -0.6px;
+}
+.reportRoute {
+  font-size: 14px;
+  background: #edf6ef;
+  padding: 12px;
+  border-radius: 10px;
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+.reportRoute strong {
+  flex: none;
+  max-width: 40%;
+  background: #123f40;
+  color: #fff;
+  padding: 5px 8px;
+  border-radius: 7px;
+}
+.reportDialog form,
+.reportDialog fieldset {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+  box-shadow: none;
+}
+.reportDialog select,
+.reportDialog textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  border: 1px solid #b9c9c5;
+  padding: 10px;
+  border-radius: 10px;
+  min-height: 44px;
+  color: inherit;
+  background: white;
+  font: 400 16px/1.4 system-ui;
+  resize: vertical;
+}
+.reportDialog label + label {
+  margin-top: 14px;
+}
+.reportHint {
+  align-items: start;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #4b6262;
+  margin: 6px 0 14px;
+}
+.reportDialog p {
+  font-size: 13px;
+}
+.reportDialog [role="alert"] {
+  color: #9a3023;
+  margin-top: 10px;
+  font-weight: 600;
+}
+.reportActions,
+.reportDialog p + button {
+  margin-top: 16px;
+}
+.reportActions button:first-child {
+  background: #edf1ee;
+  flex: 1;
+}
+.reportPrimary {
+  background: #ffca47;
+  flex: 2;
+}
+.reportDialog fieldset:disabled {
+  opacity: 0.7;
 }

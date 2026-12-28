@@ -285,3 +285,77 @@ test("estimated road positions outside the stop matching tolerance are labelled"
   assert.match(offsetNote(81), /81 m from the listed stop/);
   assert.equal(arrivalText(null, 81), "ETA unavailable");
 });
+
+import { decodeHistory, remember } from "./src/search/recent";
+import { directStops, indexStops, suggest } from "./src/search/suggestions";
+import type { Query } from "./src/search/search";
+
+test("recent searches respect direction, mode, duplicate ordering and the five-item limit", () => {
+  const trip: Query = { mode: "places", from: "Dhapa", to: "Ruby" };
+  const reverse: Query = { mode: "places", from: "Ruby", to: "Dhapa" };
+  const bus: Query = { mode: "number", number: "S-9" };
+  const stop: Query = { mode: "stop", value: "Ruby" };
+  const list = remember([trip, bus, reverse, stop], {
+    mode: "number",
+    number: "s 9",
+  });
+  assert.deepEqual(list.slice(1), [trip, reverse, stop]);
+  const latest = remember(remember(list, { mode: "stop", value: "Dhapa" }), {
+    mode: "number",
+    number: "46B",
+  });
+  assert.deepEqual(latest.slice(2), list.slice(0, 3));
+  assert.deepEqual(
+    decodeHistory(
+      JSON.stringify([
+        null,
+        { mode: "places", to: 1 },
+        { mode: "stop", value: "" },
+        ...latest,
+        trip,
+      ]),
+    ),
+    latest,
+  );
+});
+test("suggestions use aliases, landmark words, abbreviations and explicit spelling choices", () => {
+  const routes = [
+    {
+      number: "test",
+      stops: [
+        { name: "Sealdah Railway Station", aliases: ["East terminal"] },
+        { name: "Lake Park", aliases: [] },
+        { name: "KPC Hospital", aliases: [] },
+        { name: "Lake Park", aliases: [] },
+      ],
+    },
+  ];
+  const index = indexStops(routes);
+  for (const text of ["Sealdah stn", "stn seald", "rly", "east ter"]) {
+    assert.equal(suggest(index, text)[0].name, "Sealdah Railway Station");
+    assert.ok(
+      Array.isArray(
+        search(routes, { mode: "places", from: text, to: "KPC hosp" }),
+      ),
+    );
+  }
+  assert.equal(suggest(index, "lake").length, 1);
+  assert.equal(suggest(index, "Sealdha")[0].close, true);
+  assert.match(
+    String(search(routes, { mode: "stop", value: "Sealdha" })),
+    /Unknown/,
+  );
+  assert.deepEqual(suggest(index, "??"), []);
+});
+test("direct suggestions respect stop order in both fields and keep exact names first", () => {
+  const index = indexStops([draft]);
+  const to = directStops([draft], "Dhapa", false);
+  const from = directStops([draft], "Dhapa", true);
+  assert.ok(to.has("Ruby") && !from.has("Ruby"));
+  assert.ok(from.has("Salt Lake Stadium") && !to.has("Salt Lake Stadium"));
+  assert.equal(suggest(index, "park", to)[0].direct, true);
+  assert.equal(
+    suggest(index, "Karunamoyee", new Set(["Karunamoyee 1"]))[0].name,
+    "Karunamoyee",
+  );
+});

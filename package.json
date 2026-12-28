@@ -10,7 +10,9 @@
     "test:catalogue": "node --test catalogue/catalogue.test.mjs",
     "search": "vite --open /search.html",
     "test:search": "node catalogue/export-test.mjs --check && tsx --test search.test.ts",
-    "smoke:search": "tsx search.smoke.ts"
+    "smoke:search": "tsx search.smoke.ts",
+    "reports": "tsx feedback/review.ts",
+    "test:reports": "tsx --test feedback/test.ts"
   },
   "keywords": [],
   "author": "",

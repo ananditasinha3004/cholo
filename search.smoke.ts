@@ -10,6 +10,75 @@ try {
       engine === chromium ? { channel: "chrome" } : {},
     );
     try {
+      const touch = await browser.newPage({
+        viewport: { width: 360, height: 780 },
+        isMobile: true,
+        hasTouch: true,
+      });
+      touch.setDefaultTimeout(6000);
+      await touch.goto(server.resolvedUrls!.local[0] + "search.html");
+      const fromField = touch.getByLabel("From", { exact: true }),
+        toField = touch.getByLabel("To", { exact: true });
+      const recent = touch.locator(".recentToggle");
+      const catalogue = touch.getByLabel("Catalogue");
+      const hasFeed = existsSync("src/search/gtfs.local.json");
+      if (hasFeed) {
+        await fromField.fill("sealdah stn");
+        await touch
+          .getByRole("option", { name: /Sealdah Railway Station/ })
+          .tap();
+        await toField.fill("Lake");
+        await touch
+          .getByRole("option", { name: /^Lake Town Direct route$/ })
+          .tap();
+        await touch.locator(".submit").tap();
+        await touch.locator(".trip").first().waitFor();
+        await catalogue.selectOption("osm");
+        assert.equal(await recent.count(), 0);
+      }
+      await fromField.fill("Dahpa");
+      await touch
+        .getByRole("option", { name: /Dhapa Similar spelling/ })
+        .waitFor();
+      await fromField.press("Escape");
+      await touch.locator(".submit").tap();
+      assert.equal(await recent.count(), 0);
+      await fromField.fill("Dhap");
+      await fromField.press("ArrowDown");
+      await fromField.press("Enter");
+      assert.equal(await fromField.inputValue(), "Dhapa");
+      await toField.fill("Rub");
+      await touch.getByRole("option", { name: /Ruby Direct route/ }).tap();
+      await touch.locator(".submit").tap();
+      await touch.getByText(/after 6 stops/).waitFor();
+      await touch.getByRole("button", { name: "By bus number" }).tap();
+      await touch.getByLabel("Bus number", { exact: true }).fill("s9");
+      await touch.locator(".submit").tap();
+      await touch.reload();
+      if (hasFeed) {
+        await recent.tap();
+        await touch
+          .locator(".recentRow")
+          .getByText(/Sealdah Railway Station → Lake Town/)
+          .waitFor();
+        await catalogue.selectOption("osm");
+      }
+      await recent.tap();
+      assert.equal(await touch.locator(".recentRow").count(), 2);
+      await touch.getByText("Dhapa → Ruby", { exact: true }).tap();
+      await touch.getByText(/after 6 stops/).waitFor();
+      assert.equal(await toField.inputValue(), "Ruby");
+      await recent.tap();
+      assert.equal(await touch.locator(".recentRow").count(), 2);
+      await touch.getByRole("button", { name: "Remove Bus s9" }).tap();
+      assert.equal(await touch.locator(".recentRow").count(), 1);
+      await touch.getByRole("button", { name: "Clear recent searches" }).tap();
+      assert.equal(await recent.count(), 0);
+      await touch.reload();
+      if (hasFeed) await catalogue.selectOption("osm");
+      assert.equal(await recent.count(), 0);
+      await touch.close();
+
       const context = await browser.newContext({
         viewport: { width: 360, height: 740 },
       });
@@ -54,6 +123,36 @@ try {
             .count(),
           2,
         );
+        await page.locator(".pilots button").getByText("46B").click();
+        const direction = await cards
+          .last()
+          .locator(".route strong")
+          .innerText();
+        await cards.last().locator(".saveRoute").click();
+        assert.equal(
+          await cards
+            .first()
+            .locator(".saveRoute")
+            .getAttribute("aria-pressed"),
+          "false",
+        );
+        await page.reload();
+        await click("Saved routes (1)");
+        assert.equal(await cards.count(), 1);
+        assert.equal(
+          await cards.locator(".route strong").innerText(),
+          direction,
+        );
+        await page.getByLabel("Catalogue").selectOption("osm");
+        await click("Saved routes (0)");
+        await page.getByText(/No saved routes/).waitFor();
+        await page.getByLabel("Catalogue").selectOption("gtfs");
+        await click("Saved routes (1)");
+        await cards.locator(".saveRoute").click();
+        await page.getByText(/No saved routes/).waitFor();
+        await click("Back to search results");
+        await page.reload();
+        await page.getByText(/Saved routes .0./).waitFor();
         const requests: string[] = [];
         page.on("request", (req) => {
           if (!req.url().startsWith(server.resolvedUrls!.local[0]))
@@ -531,6 +630,27 @@ try {
         await page.locator("article small").innerText(),
         "Awaiting verification",
       );
+      await page.locator(".saveRoute").click();
+      await click("Saved routes (1)");
+      await click("Back to search results");
+      assert.equal(await page.locator("input").inputValue(), "s9");
+      await page.locator(".saveRoute").click();
+      await page.addInitScript(() =>
+        Object.defineProperty(window, "localStorage", {
+          get() {
+            throw new Error("Storage blocked");
+          },
+        }),
+      );
+      await page.reload();
+      await page.getByText(/Changes last only in this tab/).waitFor();
+      await page.locator(".saveRoute").first().click();
+      await click("Saved routes (1)");
+      assert.equal(await page.locator("article").count(), 1);
+      await page.getByLabel("From", { exact: true }).fill("Ruby");
+      await click("Search buses");
+      await page.locator(".recentToggle").click();
+      await page.getByText("This tab only", { exact: true }).waitFor();
       assert.deepEqual(gpsRequests, []);
       console.log(engine.name(), "passed");
     } finally {

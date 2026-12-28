@@ -4,7 +4,7 @@ Cholo is a Kolkata bus prototype. Search by bus number or stop, check the direct
 
 **Phase 5 · Local preview.** Bus positions and arrival times are simulated. All route data is awaiting independent verification. A fresh clone includes the 33-stop S-9 draft from Karunamoyee to Jadavpur 8B. The larger Kolkata catalogue stays private.
 
-## Try the map
+## Try Cholo locally
 
 Use Node.js 22.12 or later and npm. Keep the development server on localhost.
 
@@ -16,6 +16,20 @@ npm run search
 ```
 
 The browser opens `/search.html`. Search for **S9** by bus number or try **Dhapa** to **Ruby** under **By stops**. Enter one stop to see all routes serving it. With two stops, Cholo checks the order. Swapping Dhapa and Ruby shows the missing return direction in the included draft.
+
+### Stop suggestions
+
+Under **By stops**, type a stop or landmark from the selected catalogue. Suggestions support aliases, word prefixes in any order and common abbreviations like “KPC hosp”. Use the arrow keys and Enter or tap a suggestion. Escape closes the list. A **Similar spelling** suggestion requires explicit selection. With one listed endpoint filled in, **Direct route** indicates the stops appear in order in a draft route. This is not a live service guarantee. The waiting-stop picker uses the same name matching within a single route.
+
+### Recent searches and saved routes
+
+**Recent searches** keeps the last five successful bus, stop or journey searches per catalogue in this browser. Open the list to repeat a search, remove one with × or clear the current catalogue’s list. Repeating a search moves it to the top. Blocked storage limits history to this tab. History excludes GPS, map pins and unsubmitted text.
+
+Choose **Save route** on a result to bookmark that direction. **Saved routes** lists favourites for the selected catalogue. **Back to search results** restores the previous search. Choose **Saved · Remove** to forget a route.
+
+Favourites store the catalogue, route ID, bus number and endpoints only in this browser. They do not save your search terms, waiting point or GPS position. If storage is blocked, changes last only in the open tab. A route with a changed ID or endpoints may no longer appear.
+
+## Preview a ride
 
 Choose **View stop map** and then **Preview ride**.
 
@@ -39,7 +53,15 @@ The teal line follows draft roads or estimated connections. Without a usable pat
 
 Use **Full screen** and **Options** for **Fit route**, street tiles and stop selection. **Show stop markers** restores numbered stops in street mode. Use the nearby street zoom to inspect a waiting point. Escape closes the picker or options before leaving full screen.
 
-The map preview never requests GPS. Stop search and waiting points stay in the browser. Streets are off initially. **Load streets**, **Select on map** and starting a preview request tiles for the visible area from OpenStreetMap. The draft stops remain available if tiles fail. Review the [tile policy](https://operations.osmfoundation.org/policies/tiles/) before wider use.
+The map preview never requests GPS. Search history and waiting points stay in the browser. Streets are off initially. **Load streets**, **Select on map** and starting a preview request tiles for the visible area from OpenStreetMap. The draft stops remain available if tiles fail. Review the [tile policy](https://operations.osmfoundation.org/policies/tiles/) before wider use.
+
+## Report a route error
+
+Run the local preview with `npm run search`. Choose **Report error** beside **Save route** on the result for the affected direction. Select the problem and, if relevant, the numbered stop. For a missing stop, give its name and where it belongs. Leave personal details and private addresses out of the note. **Submit report** confirms the local save with a reference. A failed request leaves the form open for retry.
+
+Reports go to a local review inbox on the computer running the preview. There is no operator notification or hosted submission. The preview accepts same-origin submissions on localhost, validates the route against its catalogue, and allows ten new reports per minute. It has no HTTP inbox reader. The inbox is separate from the GPS pilot and excludes search history, waiting pins and device location. Reports are stored as local files under `~/.cholo/route-reports` with owner-only permissions. Anyone with access to that computer account can read them. Reports expire after 30 days. Cleanup runs on access, on server start and hourly while the preview runs.
+
+From the Cholo folder use `npm run reports` to inspect the queue privately. Use `npm run reports -- review REFERENCE` to mark a report reviewed or `npm run reports -- delete REFERENCE` to remove it. Replace REFERENCE with the eight-character code or a longer unique ID prefix. A review never changes the route. Verify the affected direction independently and use the [catalogue correction procedure](catalogue/README.md#review-and-correction-procedure) for actual changes.
 
 ## Simulate two riders
 
@@ -63,9 +85,10 @@ Run these commands from the repository root. Automated tests use simulated data 
 | --- | --- |
 | `npm test` | Tracker access, expiry, retention and freshness |
 | `npm run test:catalogue` | Route evidence, order, corrections and access controls |
-| `npm run test:search` | S-9 fixture, search, road geometry, distance and ETA |
+| `npm run test:search` | S-9 fixture, stop suggestions, favourites, recent searches, road geometry, distance and ETA |
+| `npm run test:reports` | Local submission, retry, validation, review, expiry and mobile forms with a disposable inbox |
 | `npm run phone` | Simulated phone location and tracker API in Chrome and WebKit |
-| `npm run smoke:search` | Mobile search and maps, with additional sharing and ride checks when the local feed is available |
+| `npm run smoke:search` | Mobile search, saved routes, history and maps, with additional sharing and ride checks when the local feed is available |
 | `npm run build` | Type checking and the phone tracker production build |
 
 Install the WebKit browser with `npx playwright install webkit` if needed. The default production build excludes the local search page. Use `npm run search` for the map.

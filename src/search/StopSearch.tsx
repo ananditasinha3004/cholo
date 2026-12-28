@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { indexStops, suggest } from "./suggestions";
 import { key, type Route } from "./search";
 
 export function StopSearch({
@@ -10,13 +11,12 @@ export function StopSearch({
 }) {
   const [text, setText] = useState("");
   const term = key(text);
-  const matches = term
-    ? route.stops.flatMap((stop, i) =>
-        [stop.name, ...stop.aliases].some((name) => key(name).includes(term))
-          ? [i]
-          : [],
-      )
-    : [];
+  const index = useMemo(() => indexStops([route]), [route]);
+  const matches = suggest(index, text).flatMap(({ name, close }) =>
+    route.stops.flatMap((stop, i) =>
+      stop.name === name ? [{ i, close }] : [],
+    ),
+  );
   function pick(i: number) {
     setText("");
     onPick(i);
@@ -32,9 +32,13 @@ export function StopSearch({
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && matches.length === 1) {
+            if (
+              event.key === "Enter" &&
+              matches.length === 1 &&
+              !matches[0].close
+            ) {
               event.currentTarget.blur();
-              pick(matches[0]);
+              pick(matches[0].i);
             }
           }}
         />
@@ -46,9 +50,10 @@ export function StopSearch({
               No matching stop on this route. Try a shorter name or tap the map.
             </p>
           )}
-          {matches.map((i) => (
+          {matches.map(({ i, close }) => (
             <button key={i} onClick={() => pick(i)}>
               {i + 1} · {route.stops[i].name}
+              {close && " · Similar spelling"}
             </button>
           ))}
         </div>
