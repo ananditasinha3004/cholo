@@ -297,7 +297,7 @@ function App() {
           </label>
           <button disabled={busy}>Continue →</button>
           <p>
-            <a href="/search.html">Try the S-9 bus search without an invitation</a>
+            <a href="/search.html">Try Kolkata bus search without an invitation</a>
           </p>
         </form>
       ) : run ? (

@@ -30,7 +30,25 @@ const files: Record<string, string> = import.meta.env.DEV
     })
   : {};
 const raw = files["./gtfs.local.json"];
-const feed: Feed | undefined = raw ? JSON.parse(raw) : undefined;
+async function hostedFeed(): Promise<Feed | undefined> {
+  try {
+    const response = await fetch("/kolkata-c4f14ab0.json.gz", {
+      signal: AbortSignal.timeout(90000),
+    });
+    if (!response.ok || !response.body) throw Error("Catalogue unavailable");
+    const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
+    const data = await new Response(stream).json();
+    if (data.patterns.length !== 2442) throw Error("Incomplete catalogue");
+    return data;
+  } catch {
+    return undefined;
+  }
+}
+const feed: Feed | undefined = import.meta.env.PROD
+  ? await hostedFeed()
+  : raw
+    ? JSON.parse(raw)
+    : undefined;
 const paths = new Map<Route, [number, number][]>();
 export const local: Route[] = [];
 if (feed) {

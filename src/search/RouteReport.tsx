@@ -51,13 +51,18 @@ export function RouteReport({
     try {
       if (attempt.current.body !== body)
         attempt.current = { body, id: crypto.randomUUID() };
-      const response = await fetch("/api/route-reports", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...fields, id: attempt.current.id }),
-        signal: AbortSignal.timeout(10000),
-        redirect: "error",
-      });
+      const response = await fetch(
+        import.meta.env.PROD
+          ? "https://cholo-route-reports.onrender.com/api/route-reports"
+          : "/api/route-reports",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...fields, id: attempt.current.id }),
+          signal: AbortSignal.timeout(import.meta.env.PROD ? 120000 : 10000),
+          redirect: "error",
+        },
+      );
       if (response.status === 429)
         return setError("Too many reports. Wait a minute and try again.");
       if (response.status === 400)
@@ -69,7 +74,7 @@ export function RouteReport({
       setReceipt(attempt.current.id.slice(0, 8));
     } catch {
       setError(
-        "Couldn’t confirm delivery to the local inbox. Check the preview connection and try again.",
+        "Couldn’t confirm delivery. Check your connection and try again.",
       );
     } finally {
       setPending(false);
@@ -101,8 +106,7 @@ export function RouteReport({
       {receipt ? (
         <>
           <p role="status">
-            Reference {receipt} · Saved for local review. The route is
-            unchanged.
+            Reference {receipt} · Saved for review. The route is unchanged.
           </p>
           <button
             className="reportPrimary"
@@ -175,9 +179,17 @@ export function RouteReport({
               </span>
             </div>
             <p>
-              Saved on this computer for local review. Reports expire after{" "}
-              {retentionDays} days. No GPS or contact details needed.
+              {import.meta.env.PROD
+                ? "Sent to Cholo for private review."
+                : "Saved on this computer for local review."}{" "}
+              Reports expire after {retentionDays} days. No GPS or contact
+              details needed.
             </p>
+            {pending && import.meta.env.PROD && (
+              <p role="status">
+                Sending your report. The first submission may take a minute.
+              </p>
+            )}
             {error && <p role="alert">{error}</p>}
             <div className="reportActions">
               <button type="button" onClick={() => dialog.current?.close()}>

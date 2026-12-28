@@ -2,9 +2,9 @@
 
 Cholo is a Kolkata bus prototype. Search by bus number or stop, check the direction, and watch a simulated bus approach your waiting point.
 
-[Try the S-9 preview](https://kolkata-bus-phase1.onrender.com/search.html) or open the [invitation-only tracker](https://kolkata-bus-phase1.onrender.com/). The hosted preview includes saved routes, recent searches and stop suggestions. Route error reporting is available only on the local development server.
+[Search Kolkata buses](https://kolkata-bus-phase1.onrender.com/search.html) or open the [invitation-only tracker](https://kolkata-bus-phase1.onrender.com/). The hosted preview includes saved routes, recent searches and stop suggestions. Try **46B** or search from **Sealdah Railway Station** to **Lake Town**. Use **Report error** to flag a problem with a particular direction.
 
-**Draft data.** Bus positions and arrival times are simulated. All route data is awaiting independent verification. A fresh clone includes the 33-stop S-9 draft from Karunamoyee to Jadavpur 8B. The larger Kolkata catalogue stays private.
+**Draft data.** Bus positions and arrival times are simulated. All route data is awaiting independent verification. A fresh clone includes the 33-stop S-9 draft from Karunamoyee to Jadavpur 8B. The hosted site defaults to the unofficial Kolkata feed with 2,399 bus route IDs, 2,442 trip patterns and 8,720 stop IDs. The catalogue selector also offers the separate S-9 draft.
 
 ## Try Cholo locally
 
@@ -59,9 +59,23 @@ The map preview never requests GPS. Search history and waiting points stay in th
 
 ## Report a route error
 
-Run the local preview with `npm run search`. Choose **Report error** beside **Save route** on the result for the affected direction. Select the problem and, if relevant, the numbered stop. For a missing stop, give its name and where it belongs. Leave personal details and private addresses out of the note. **Submit report** confirms the local save with a reference. A failed request leaves the form open for retry.
+Choose **Report error** beside **Save route** on the result for the affected direction. Select the problem and, if relevant, the numbered stop. For a missing stop, give its name and where it belongs. Leave personal details and private addresses out of the note. **Submit report** confirms the save with a reference. A failed request leaves the form open for retry.
 
-Reports go to a local review inbox on the computer running the preview. There is no operator notification or hosted submission. The preview accepts same-origin submissions on localhost, validates the route against its catalogue, and allows ten new reports per minute. It has no HTTP inbox reader. The inbox is separate from the GPS pilot and excludes search history, waiting pins and device location. Reports are stored as local files under `~/.cholo/route-reports` with owner-only permissions. Anyone with access to that computer account can read them. Reports expire after 30 days. Cleanup runs on access, on server start and hourly while the preview runs.
+### Hosted reports
+
+The Render API accepts submissions from the search page and validates directions and stops against the same pinned catalogue. The first submission can take a minute while the service wakes up. Reports go to a private Neon Postgres table named `route_reports` in the `cholo-reports` project. Only the submission endpoint is public. Reports never change routes automatically. The API accepts ten new reports per minute across the service. It removes reports older than 30 days on startup, on submission and hourly while running.
+
+For owner review in the Neon SQL editor, run the following query. To mark a row reviewed, set its `reviewed` field to true in the table editor.
+
+```sql
+SELECT id, created_at, report FROM route_reports
+WHERE NOT reviewed AND created_at > now() - interval '30 days'
+ORDER BY created_at DESC;
+```
+
+### Local reports
+
+When running `npm run search`, reports go to a local review inbox on the computer running the preview. There is no operator notification or hosted submission. The preview accepts same-origin submissions on localhost, validates the route against its catalogue, and allows ten new reports per minute. It has no HTTP inbox reader. The inbox is separate from the GPS pilot and excludes search history, waiting pins and device location. Reports are stored as local files under `~/.cholo/route-reports` with owner-only permissions. Anyone with access to that computer account can read them. Reports expire after 30 days. Cleanup runs on access, on server start and hourly while the preview runs.
 
 From the Cholo folder use `npm run reports` to inspect the queue privately. Use `npm run reports -- review REFERENCE` to mark a report reviewed or `npm run reports -- delete REFERENCE` to remove it. Replace REFERENCE with the eight-character code or a longer unique ID prefix. A review never changes the route. Verify the affected direction independently and use the [catalogue correction procedure](catalogue/README.md#review-and-correction-procedure) for actual changes.
 
@@ -91,11 +105,17 @@ Run these commands from the repository root. Automated tests use simulated data 
 | `npm run test:reports` | Local submission, retry, validation, review, expiry and mobile forms with a disposable inbox |
 | `npm run phone` | Simulated phone location and tracker API in Chrome and WebKit |
 | `npm run smoke:search` | Mobile search, saved routes, history and maps, with additional sharing and ride checks when the local feed is available |
-| `npm run build` | Type checking and production builds for the tracker and S-9 search |
+| `npm run build` | Type checking and production builds for the tracker and Kolkata search |
 
 Install the WebKit browser with `npx playwright install webkit` if needed. The production build serves the tracker at `/` and the public map at `/search.html`.
 
 The optional development file `src/search/gtfs.local.json` is ignored by Git. When present, its catalogue opens by default and the selector lets you return to the S-9 draft. The full local continuity check covers 2,442 trip patterns and 69,918 sections. That check skips automatically without the file. Keep source downloads, private feeds, completed forms and credentials out of the repository.
+
+## Production catalogue
+
+The build verifies the [India GTFS Kolkata download](https://github.com/reclaimchennai/India_GTFS/blob/main/west-bengal/README.md) by SHA-256 before extracting bus data. The source states no upstream licence. This unofficial preview is for public-interest use. Road estimates in `catalogue/kolkata/roads.json.gz` use the Geofabrik Eastern Zone extract, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Set `KOLKATA_ZIP` to the same pinned archive for offline builds.
+
+The reporting service runs `npm ci --include=dev && node catalogue/kolkata/build.mjs --server` then `node_modules/.bin/tsx feedback/server.ts` with a server-only `DATABASE_URL`. Deploy the same feed version to both services.
 
 ## Phone testing
 

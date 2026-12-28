@@ -128,6 +128,12 @@ function App() {
       </header>
       <SharingPreview>
         <h1>Find a bus</h1>
+        {import.meta.env.PROD && !local.length && (
+          <p role="alert">
+            Kolkata catalogue unavailable. Showing the S-9 draft.{" "}
+            <a href="/search.html">Retry</a>
+          </p>
+        )}
         {local.length > 0 && (
           <div className="source">
             <select
@@ -142,7 +148,7 @@ function App() {
                 setNumber("");
               }}
             >
-              <option value="gtfs">Kolkata GTFS · Local draft</option>
+              <option value="gtfs">Kolkata GTFS · Draft</option>
               <option value="osm">S-9 · OpenStreetMap draft</option>
             </select>
             <p>
@@ -379,34 +385,32 @@ function App() {
                         <span aria-hidden="true">{stored ? "★" : "☆"}</span>{" "}
                         {stored ? "Saved · Remove" : "Save route"}
                       </button>
-                      {import.meta.env.DEV && (
-                        <button
-                          type="button"
-                          className="reportRouteButton"
-                          aria-haspopup="dialog"
-                          aria-label={
-                            "Report error on " +
-                            route.number +
-                            " towards " +
-                            stops.at(-1)?.name
-                          }
-                          onClick={() => setReport(route)}
+                      <button
+                        type="button"
+                        className="reportRouteButton"
+                        aria-haspopup="dialog"
+                        aria-label={
+                          "Report error on " +
+                          route.number +
+                          " towards " +
+                          stops.at(-1)?.name
+                        }
+                        onClick={() => setReport(route)}
+                      >
+                        <svg
+                          aria-hidden="true"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 20 20"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.7"
+                          strokeLinejoin="round"
                         >
-                          <svg
-                            aria-hidden="true"
-                            width="16"
-                            height="16"
-                            viewBox="0 0 20 20"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.7"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M3 18V3q3-2 7 0t7 0v9q-3 2-7 0t-7 0" />
-                          </svg>
-                          Report error
-                        </button>
-                      )}
+                          <path d="M3 18V3q3-2 7 0t7 0v9q-3 2-7 0t-7 0" />
+                        </svg>
+                        Report error
+                      </button>
                     </div>
                     {submitted?.mode === "stop" && (
                       <div className="trip">
@@ -449,9 +453,19 @@ function App() {
                       Test data only. Service and stop order are unverified.
                       <br />
                       {gtfs ? (
-                        <a href="https://github.com/reclaimchennai/India_GTFS/blob/main/west-bengal/README.md">
-                          Kolkata GTFS · Unofficial feed
-                        </a>
+                        <>
+                          <a href="https://github.com/reclaimchennai/India_GTFS/blob/main/west-bengal/README.md">
+                            Kolkata GTFS · Unofficial feed
+                          </a>{" "}
+                          · ©{" "}
+                          <a href="https://www.openstreetmap.org/copyright">
+                            OpenStreetMap contributors
+                          </a>{" "}
+                          ·{" "}
+                          <a href="https://opendatacommons.org/licenses/odbl/1-0/">
+                            ODbL
+                          </a>
+                        </>
                       ) : (
                         <>
                           <a href="https://www.openstreetmap.org/relation/15351819/history/19">
@@ -479,7 +493,7 @@ function App() {
           )}
         </section>
       </SharingPreview>
-      {import.meta.env.DEV && report && (
+      {report && (
         <RouteReport
           route={report}
           gtfs={gtfs}
