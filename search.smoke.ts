@@ -17,6 +17,20 @@ try {
       });
       touch.setDefaultTimeout(6000);
       await touch.goto(server.resolvedUrls!.local[0] + "search.html");
+      const tabs = touch.getByRole("navigation", { name: "Search mode" });
+      const active = tabs.locator('[aria-pressed="true"]');
+      await active.waitFor();
+      assert.deepEqual(await active.allTextContents(), ["Journey planner"]);
+      for (const name of [
+        "Bus number",
+        "Nearby",
+        "Bus number",
+        "Journey planner",
+      ]) {
+        await tabs.getByRole("button", { name, exact: true }).tap();
+        assert.deepEqual(await active.allTextContents(), [name]);
+      }
+      await touch.getByRole("button", { name: /Plan journey/ }).waitFor();
       const fromField = touch.getByLabel("From", { exact: true }),
         toField = touch.getByLabel("To", { exact: true });
       const recent = touch.locator(".recentToggle");
@@ -51,7 +65,7 @@ try {
       await touch.getByRole("option", { name: /Ruby Direct route/ }).tap();
       await touch.locator(".submit").tap();
       await touch.getByText(/after 6 stops/).waitFor();
-      await touch.getByRole("button", { name: "By bus number" }).tap();
+      await touch.getByRole("button", { name: "Bus number" }).tap();
       await touch.getByLabel("Bus number", { exact: true }).fill("s9");
       await touch.locator(".submit").tap();
       await touch.reload();
@@ -568,7 +582,7 @@ try {
         assert.ok((await mapFrame.boundingBox())!.height >= 300);
         await page.keyboard.press("Escape");
         await click("Close map");
-        await click("By bus number");
+        await click("Bus number");
         const number = page.locator("input");
         await number.fill("46B");
         await click("Search buses");
@@ -627,7 +641,7 @@ try {
         await click("Search buses");
         await click("Show more results");
         assert.equal(await cards.count(), 20);
-        await click("By stops");
+        await click("Journey planner");
         await page
           .getByLabel("From", { exact: true })
           .fill("Sealdah Railway Station");
@@ -635,7 +649,7 @@ try {
         await page.locator("article .trip").first().waitFor();
         await page.getByLabel("To", { exact: true }).fill("Lake Town");
         for (let i = 0; i < 2; i++) {
-          await click("Search buses");
+          await click("Plan journey");
           await page
             .locator("article b")
             .getByText("46B", { exact: true })
@@ -652,7 +666,7 @@ try {
       }
       await page.getByLabel("From", { exact: true }).fill("Dhapa");
       await page.getByLabel("To", { exact: true }).fill("Ruby");
-      await click("Search buses");
+      await click("Plan journey");
       await page.getByText(/after 6 stops/).waitFor();
       assert.equal(await page.locator("li").count(), 33);
       await click("View stop map");
@@ -665,9 +679,9 @@ try {
         ),
       );
       await click("Swap stops");
-      await click("Search buses");
+      await click("Plan journey");
       await page.getByText(/No direct/).waitFor();
-      await click("By bus number");
+      await click("Bus number");
       await page.locator("input").fill("99");
       await click("Search buses");
       await page.getByText(/No matching/).waitFor();

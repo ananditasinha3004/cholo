@@ -17,7 +17,7 @@ npm ci
 npm run search
 ```
 
-The browser opens `/search.html`. Search for **S9** by bus number or try **Dhapa** to **Ruby** under **By stops**. Enter one stop to see all routes serving it. With two stops, Cholo checks the order. Swapping Dhapa and Ruby shows the missing return direction in the included draft.
+The browser opens `/search.html`. Search for **S9** by bus number or try **Dhapa** to **Ruby** under **Journey planner**. Enter one stop to see all routes serving it. With two stops, Cholo checks the order. Swapping Dhapa and Ruby shows the missing return direction in the included draft.
 
 ### Journey planner and nearby stops
 
@@ -27,7 +27,7 @@ Under **Nearby**, enter a listed stop or choose **Use my location** for a one-ti
 
 ### Stop suggestions
 
-Under **By stops**, type a stop or landmark from the selected catalogue. Suggestions support aliases, word prefixes in any order and common abbreviations like “KPC hosp”. Use the arrow keys and Enter or tap a suggestion. Escape closes the list. A **Similar spelling** suggestion requires explicit selection. With one listed endpoint filled in, **Direct route** indicates the stops appear in order in a draft route. This is not a live service guarantee. The waiting-stop picker uses the same name matching within a single route.
+Under **Journey planner**, type a stop or landmark from the selected catalogue. Suggestions support aliases, word prefixes in any order and common abbreviations like “KPC hosp”. Use the arrow keys and Enter or tap a suggestion. Escape closes the list. A **Similar spelling** suggestion requires explicit selection. With one listed endpoint filled in, **Direct route** indicates the stops appear in order in a draft route. This is not a live service guarantee. The waiting-stop picker uses the same name matching within a single route.
 
 ### Recent searches and saved routes
 

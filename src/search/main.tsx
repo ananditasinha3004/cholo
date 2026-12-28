@@ -37,17 +37,22 @@ function Bus() {
     </svg>
   );
 }
+const modes = [
+  { id: "planner", label: "Journey planner" },
+  { id: "number", label: "Bus number" },
+  { id: "nearby", label: "Nearby" },
+] as const;
 const osm = [osmRoute];
 function App() {
   const [gtfs, setGtfs] = useState(local.length > 0);
   const routes = gtfs ? local : osm;
   const [report, setReport] = useState<Route | null>(null);
-  const [nearby, setNearby] = useState(false);
+  const [mode, setMode] = useState<(typeof modes)[number]["id"]>("planner");
   const [changes, setChanges] = useState(false);
-  const [places, setPlaces] = useState(true);
   const [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
     [number, setNumber] = useState("");
+  const planningTrip = mode === "planner" && !!from.trim() && !!to.trim();
   const [selection, setSelection] = useState<{
     query: Query;
     result: ReturnType<typeof search>;
@@ -73,8 +78,7 @@ function App() {
       history.update(remember(history.items, next));
   }
   function repeat(next: Query) {
-    setNearby(false);
-    setPlaces(next.mode !== "number");
+    setMode(next.mode === "number" ? "number" : "planner");
     if (next.mode === "number") setNumber(next.number);
     else {
       setFrom(next.mode === "places" ? next.from : next.value);
@@ -167,33 +171,33 @@ function App() {
               className="planner"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (nearby) return;
+                if (mode === "nearby") return;
                 runSearch(
-                  places
-                    ? from.trim() && to.trim()
+                  mode === "planner"
+                    ? planningTrip
                       ? { mode: "places", from: from.trim(), to: to.trim() }
                       : { mode: "stop", value: from.trim() || to.trim() }
                     : { mode: "number", number: number.trim() },
                 );
               }}
             >
-              <nav>
-                {["By stops", "By bus number", "Nearby"].map((name, i) => (
+              <nav aria-label="Search mode">
+                {modes.map(({ id, label }) => (
                   <button
-                    key={name}
+                    key={id}
                     type="button"
-                    aria-pressed={nearby ? i === 2 : places === (i === 0)}
+                    aria-pressed={mode === id}
                     onClick={() => {
-                      setNearby(i === 2);
-                      setPlaces(i === 0);
+                      if (mode === id) return;
+                      setMode(id);
                       resetResults();
                     }}
                   >
-                    {name}
+                    {label}
                   </button>
                 ))}
               </nav>
-              {nearby ? (
+              {mode === "nearby" ? (
                 <Nearby
                   key={String(gtfs)}
                   routes={routes}
@@ -201,8 +205,7 @@ function App() {
                   choose={(name, board) => {
                     if (!board) repeat({ mode: "stop", value: name });
                     else {
-                      setPlaces(true);
-                      setNearby(false);
+                      setMode("planner");
                       setFrom(name);
                       if (to === name) setTo("");
                       resetResults();
@@ -218,7 +221,7 @@ function App() {
                 />
               ) : (
                 <>
-                  {places ? (
+                  {mode === "planner" ? (
                     <div className="fields">
                       {field(true)}
                       <button
@@ -235,8 +238,8 @@ function App() {
                       </button>
                       {field(false)}
                       <p>
-                        Enter one stop for buses or two for direct and
-                        one-change trips.
+                        Enter both stops to compare direct trips and trips with
+                        one change. Enter one to see buses there.
                       </p>
                     </div>
                   ) : (
@@ -259,7 +262,11 @@ function App() {
                     </label>
                   )}
                   <button className="submit">
-                    Search buses <span>→</span>
+                    {planningTrip ||
+                    (mode === "planner" && !from.trim() && !to.trim())
+                      ? "Plan journey"
+                      : "Search buses"}{" "}
+                    <span>→</span>
                   </button>
                 </>
               )}
@@ -343,8 +350,7 @@ function App() {
                 type="button"
                 aria-pressed={showSaved}
                 onClick={() => {
-                  setNearby(false);
-                  if (nearby) setPlaces(true);
+                  if (mode === "nearby") setMode("planner");
                   setShowSaved(!showSaved);
                   revealResults();
                 }}
