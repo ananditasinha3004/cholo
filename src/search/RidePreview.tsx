@@ -20,6 +20,7 @@ export function RidePreview({
   arrival,
   waiting,
   waitingName,
+  exit,
   stop,
 }: {
   view: L.Map;
@@ -30,6 +31,7 @@ export function RidePreview({
   arrival: number;
   waiting: L.LatLng | null;
   waitingName: string;
+  exit?: number;
   stop: () => void;
 }) {
   // Keep movement in view even when regional stops are many kilometres apart.
@@ -40,7 +42,7 @@ export function RidePreview({
   const readout = (index: number, elapsed: number, position: L.LatLng) =>
     waiting
       ? distanceText(waiting.distanceTo(position)) +
-        " away · " +
+        (waitingName === "Waiting point" ? " from pin · " : " away · ") +
         arrivalText(
           previewRemaining(road, index, elapsed, arrival),
           offsets?.[arrival],
@@ -164,7 +166,7 @@ export function RidePreview({
             <div className="arrival">{estimate}</div>
             <div>
               {waitingName === "Waiting point"
-                ? "Nearest stop · " + route.stops[arrival].name
+                ? "Nearest stop · " + route.stops[arrival].name + " (ETA here)"
                 : "Waiting at " + waitingName}
             </div>
             <div className="distanceNote">
@@ -174,6 +176,9 @@ export function RidePreview({
               )}
             </div>
           </>
+        )}
+        {exit !== undefined && (
+          <div className="exitStop">Get off at {route.stops[exit].name}</div>
         )}
         <div>
           {next === road.length

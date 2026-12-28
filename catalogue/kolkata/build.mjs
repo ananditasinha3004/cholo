@@ -113,8 +113,20 @@ if (process.argv.includes("--server")) {
       gzipSync(JSON.stringify(g)),
     ),
   );
+  // Store each platform ID only once. Preserve its exact value for transfers,
+  // reporting and history when reconstructing the list in the browser.
+  const platforms = Object.keys(names);
+  const lookup = new Map(platforms.map((id, i) => [id, i]));
+  const compact = {
+    status: data.status,
+    platforms: platforms.map((id) => [id, names[id], ...coordinates[id]]),
+    patterns: patterns.map(({ ids, shape, ...p }) => ({
+      ...p,
+      ids: ids.map((id) => lookup.get(id)),
+    })),
+  };
   writeFileSync(
-    "dist/stops-c4f14ab0.gz",
-    gzipSync(JSON.stringify({ ...data, coordinates })),
+    "dist/stops-c4f14ab0-v2.gz",
+    gzipSync(JSON.stringify(compact), { level: 9 }),
   );
 }

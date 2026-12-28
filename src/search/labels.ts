@@ -11,9 +11,11 @@ export function labelStops(
   waitingName: string,
   selected: number,
   quiet: boolean,
+  journey?: [number, number],
 ) {
   const labels = L.layerGroup().addTo(view);
   const priority = [
+    ...(journey ?? []),
     0,
     points.length - 1,
     selected,
@@ -46,14 +48,16 @@ export function labelStops(
       for (const direction of (at.x > w / 2
         ? ["left", "right", "bottom", "top"]
         : ["right", "left", "bottom", "top"]) as L.Direction[]) {
+        const x = pin ? 10 : 18,
+          y = pin ? 14 : 20;
         const offset: L.PointExpression =
           direction === "left"
-            ? [-10, 0]
+            ? [-x, 0]
             : direction === "right"
-              ? [10, 0]
+              ? [x, 0]
               : direction === "bottom"
-                ? [0, 14]
-                : [0, -14];
+                ? [0, y]
+                : [0, -y];
         const tip = L.tooltip({
           direction,
           offset,
@@ -86,13 +90,26 @@ export function labelStops(
     }
     if (waiting) label(waiting, waitingName, true);
     if (quiet) return;
-    for (const p of points) {
-      const at = pixel(p);
-      occupied.push(L.bounds(at.subtract([7, 7]), at.add([7, 7])));
-    }
+    // Only reserve space for visible markers. A cluster has a single target.
+    const visible = new Set<string>();
+    view.eachLayer((layer) => {
+      if (
+        !(layer instanceof L.Marker) ||
+        !layer.getElement()?.classList.contains("stopDot")
+      )
+        return;
+      const at = pixel(layer.getLatLng());
+      visible.add(at.toString());
+      occupied.push(L.bounds(at.subtract([15, 15]), at.add([15, 15])));
+    });
     let count = 0;
     for (const i of new Set(priority)) {
-      if (waiting?.equals(points[i]) || buses.includes(i)) continue;
+      if (
+        !visible.has(pixel(points[i]).toString()) ||
+        waiting?.equals(points[i]) ||
+        buses.includes(i)
+      )
+        continue;
       if (count >= Math.min(6, Math.max(3, Math.round((w * h) / 75000)))) break;
       const size = labels.getLayers().length;
       label(points[i], route.stops[i].name);

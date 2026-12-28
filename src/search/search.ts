@@ -1,21 +1,70 @@
-import { indexStops, suggest } from "./suggestions";
-type Stop = { name: string; aliases: string[]; id?: string };
+import { resolveNames } from "./suggestions";
+import { digits } from "./places";
+export type Stop = {
+  original?: string;
+  name: string;
+  aliases: string[];
+  id?: string;
+};
 export type Route = {
   number: string;
   stops: Stop[];
   agency?: string;
   id?: string;
 };
-export type Query =
-  | { mode: "number"; number: string }
-  | { mode: "places"; from: string; to: string }
-  | { mode: "stop"; value: string };
-export const key = (s: string) => s.toLowerCase().replace(/[\s-]+/g, "");
+export type Query = { recentId?: string } & (
+  | { mode: "number"; number: string; exact?: boolean }
+  | {
+      mode: "places";
+      from: string;
+      to: string;
+      fromIds?: string[];
+      toIds?: string[];
+    }
+  | { mode: "stop"; value: string; ids?: string[] }
+);
+export const key = (s: string) =>
+  digits(s)
+    .toLowerCase()
+    .replace(/[\s-]+/g, "");
+export const literalNumber = (s: string) =>
+  digits(s)
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/^এসি/, "ac")
+    .replace(/^এস/, "s")
+    .replace(/^ই(?=[ -]?\d)/, "e")
+    .replace(/বি$/, "b")
+    .replace(/এ$/, "a")
+    .replace(/সি$/, "c");
+export const numberKey = (s: string) => key(literalNumber(s));
+// Keep numeric services such as 21-1 and 211 distinct. S-9, S9 and S 9
+// remain shorthand for the same service.
+export const serviceKey = (s: string) =>
+  /^\d+[ -]\d/.test(literalNumber(s)) ? literalNumber(s) : numberKey(s);
+export const numberRank = (number: string, input: string) =>
+  literalNumber(number) === literalNumber(input)
+    ? 0
+    : serviceKey(number) === serviceKey(input)
+      ? 1
+      : numberKey(number).startsWith(numberKey(input))
+        ? 2
+        : 3;
 export type Leg = { route: Route; start: number; end: number };
 export type Journey = Leg & { second?: Leg };
 export const lengthOf = (leg: Leg) => leg.end - leg.start;
 
-function plan(routes: Route[], from: string, to: string) {
+function belongs(s: Stop, name: string, ids?: string[]) {
+  return s.name === name && (!ids?.length || (!!s.id && ids.includes(s.id)));
+}
+function plan(
+  routes: Route[],
+  from: string,
+  to: string,
+  fromIds?: string[],
+  toIds?: string[],
+) {
   const direct: Journey[] = [];
   const arrivals = new Map<string, Leg[]>();
   const departures: Leg[] = [];
@@ -23,14 +72,14 @@ function plan(routes: Route[], from: string, to: string) {
     let start = -1;
     let best: Leg | undefined;
     const outgoing: Leg[] = [];
-    route.stops.forEach(({ name, id }, end) => {
-      if (name === from) start = end;
+    route.stops.forEach((stop, end) => {
+      if (belongs(stop, from, fromIds)) start = end;
       else if (start >= 0) {
         const leg = { route, start, end };
-        if (name === to) {
+        if (belongs(stop, to, toIds)) {
           if (!best || lengthOf(leg) < lengthOf(best)) best = leg;
           start = -1;
-        } else if (id) outgoing.push(leg);
+        } else if (stop.id) outgoing.push(leg);
       }
     });
     // A bus serving both endpoints is already represented in the direct list.
@@ -47,8 +96,8 @@ function plan(routes: Route[], from: string, to: string) {
     let end = -1;
     for (let i = route.stops.length - 1; i >= 0; i--) {
       const stop = route.stops[i];
-      if (stop.name === to) end = i;
-      else if (stop.name === from) end = -1;
+      if (belongs(stop, to, toIds)) end = i;
+      else if (belongs(stop, from, fromIds)) end = -1;
       else if (end > i && stop.id) departures.push({ route, start: i, end });
     }
   }
@@ -57,7 +106,8 @@ function plan(routes: Route[], from: string, to: string) {
   for (const second of departures) {
     const id = second.route.stops[second.start].id!;
     for (const first of arrivals.get(id) ?? []) {
-      if (key(first.route.number) === key(second.route.number)) continue;
+      if (serviceKey(first.route.number) === serviceKey(second.route.number))
+        continue;
       const choices =
         changes.get(first.route) ?? new Map<Route, Leg & { second: Leg }>();
       const prev = choices.get(second.route);
@@ -78,44 +128,34 @@ function plan(routes: Route[], from: string, to: string) {
 
 export function search(routes: Route[], query: Query): Journey[] | string {
   if (query.mode === "number") {
-    const term = key(query.number);
+    const term = numberKey(query.number);
     if (!term) return "Enter a bus number.";
     const matches = routes
-      .filter((r) => key(r.number).includes(term))
+      .filter((r) =>
+        query.exact
+          ? literalNumber(r.number) === literalNumber(query.number)
+          : numberKey(r.number).includes(term),
+      )
       .sort(
         (a, b) =>
-          Number(key(b.number) === term) - Number(key(a.number) === term),
+          numberRank(a.number, query.number) -
+          numberRank(b.number, query.number),
       )
       .map((route) => ({ route, start: 0, end: route.stops.length - 1 }));
     return matches.length ? matches : "No matching bus in the test catalogue.";
   }
-  const stops = new Set(routes.flatMap((r) => r.stops));
-  function resolve(value: string) {
-    const term = key(value);
-    const exact = new Set<string>(),
-      partial = new Set<string>();
-    for (const s of stops) {
-      if (s.name === value.trim()) return new Set([s.name]);
-      for (const n of [s.name, ...s.aliases]) {
-        const v = key(n);
-        if (v === term) exact.add(s.name);
-        else if (v.includes(term)) partial.add(s.name);
-      }
-    }
-    if (exact.size || partial.size) return exact.size ? exact : partial;
-    // Accept abbreviated or reordered words but never choose a spelling correction.
-    const matches = suggest(indexStops(routes), value).filter((m) => !m.close);
-    return new Set(
-      matches
-        .filter((m) => matches[0].rank !== 0 || m.rank === 0)
-        .map((m) => m.name),
-    );
-  }
+  const resolve = (value: string) => resolveNames(routes, value);
   if (query.mode === "stop") {
     if (!key(query.value)) return "Enter a stop name.";
     const names = resolve(query.value);
+    if (names.size > 1)
+      return "Several stops match. Choose a more specific stop.";
     const matches = routes.flatMap((route) => {
-      const start = route.stops.findIndex((s) => names.has(s.name));
+      const start = route.stops.findIndex(
+        (s) =>
+          names.has(s.name) &&
+          (!query.ids?.length || (!!s.id && query.ids.includes(s.id))),
+      );
       return start < 0 ? [] : [{ route, start, end: start }];
     });
     return matches.length ? matches : "Unknown stop in the test catalogue.";
@@ -134,7 +174,7 @@ export function search(routes: Route[], query: Query): Journey[] | string {
   const [a] = from,
     [b] = to;
   if (a === b) return "Choose two different stops.";
-  const journeys = plan(routes, a, b);
+  const journeys = plan(routes, a, b, query.fromIds, query.toIds);
   return journeys.length
     ? journeys
     : "No direct bus or one-change journey in this direction in the test catalogue.";

@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { locations, closest } from "./distance";
 import { pointsFor } from "./local";
 import { PlaceInput } from "./PlaceInput";
@@ -6,16 +6,21 @@ import { search, type Route } from "./search";
 import type { indexStops } from "./suggestions";
 
 export function Nearby({
+  initial = "",
   routes,
   index,
   choose,
 }: {
+  initial?: string;
   routes: Route[];
   index: ReturnType<typeof indexStops>;
-  choose: (name: string, board: boolean) => void;
+  choose: (name: string, board: boolean, ids: string[]) => void;
 }) {
   const stops = useMemo(() => locations(routes, pointsFor), [routes]);
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initial);
+  useEffect(() => {
+    if (initial) find();
+  }, [initial]);
   const [center, setCenter] = useState<{
     point: [number, number];
     label: string;
@@ -60,7 +65,16 @@ export function Nearby({
   function find() {
     reset();
     const matches = search(routes, { mode: "stop", value });
-    if (typeof matches === "string") return setMessage(matches);
+    if (typeof matches === "string") {
+      setMessage(matches);
+      if (matches.startsWith("Several"))
+        requestAnimationFrame(() => {
+          const input = document.querySelector<HTMLInputElement>(".near input");
+          input?.blur();
+          input?.focus();
+        });
+      return;
+    }
     const names = new Set(matches.map((m) => m.route.stops[m.start].name));
     if (names.size !== 1) return setMessage("Choose a more specific stop.");
     const anchor = stops.find((s) => names.has(s.name));
@@ -116,11 +130,13 @@ export function Nearby({
                 </button>
               ))}
             </nav>
-            <p>Straight-line distances. Stop names group both directions.</p>
+            <p>
+              Straight-line distances. Only platforms in range are included.
+            </p>
             {!results.length && (
               <p>No stops in range. Try another stop or a wider radius.</p>
             )}
-            {results.slice(0, limit).map(({ name, distance, buses }) => (
+            {results.slice(0, limit).map(({ name, distance, buses, ids }) => (
               <div className="station" key={name}>
                 <strong>{name}</strong> · {Math.round(distance)} m
                 <p>
@@ -128,10 +144,13 @@ export function Nearby({
                   {buses.size > 6 ? " +" + (buses.size - 6) : ""}
                 </p>
                 <div>
-                  <button type="button" onClick={() => choose(name, true)}>
+                  <button type="button" onClick={() => choose(name, true, ids)}>
                     Start here
                   </button>
-                  <button type="button" onClick={() => choose(name, false)}>
+                  <button
+                    type="button"
+                    onClick={() => choose(name, false, ids)}
+                  >
                     All buses at stop
                   </button>
                 </div>

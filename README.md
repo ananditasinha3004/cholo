@@ -16,7 +16,7 @@ If you usually board between stops, you can mark your own waiting point on the m
 
 1. Open [Cholo](https://cholo.ananditaa.xyz/) and choose **Journey planner**. Enter **Sealdah Railway Station** in **From** and **Lake Town** in **To**. Pick each stop from the suggestions.
 2. Open **Direct** to see buses that serve both stops in the right order. For example, the current catalogue lists **30C-1** and **217** for this trip. Expand a result to check the stops along the way.
-3. Switch to **1 change** to compare trips that use two buses. Open a connection to see where to get off the first bus and which bus to board next.
+3. Switch to **1 change** to compare trips that use two buses. Compare the first five change stops or use **Change at** to see every connection. Open a connection to see both buses.
 
 For the journey in the screenshot below, keep **Sealdah Railway Station** as your starting point and change the destination to **Salt Lake Stadium**. One option takes you on **S-3D** to **Kankurgachi More**, where you change to **AC-25** for the stadium.
 
@@ -24,7 +24,7 @@ For the journey in the screenshot below, keep **Sealdah Railway Station** as you
 
 ### Look up a bus you know
 
-Search for **46B** by bus number. Check the endpoints to pick a direction, then expand the numbered stop list. On the trip from **Esplanade Bus Terminus** towards **Akankha**, for example, **Shreebhumi** comes just before **Lake Town**. That’s a useful landmark if you’re getting off at Lake Town.
+Search for **46B** by bus number. Exact matches appear first. You can also try **৪৬বি**. Check the endpoints to pick a direction, then expand the numbered stop list. On the trip from **Esplanade Bus Terminus** towards **Akankha**, for example, **Shreebhumi** comes just before **Lake Town**. That’s a useful landmark if you’re getting off at Lake Town.
 
 Choose **Save route** to keep that direction handy. **Recent searches** also remembers your last five successful searches for each catalogue. Both lists stay in your browser. Saving a route leaves out your waiting pin and GPS position.
 
@@ -34,11 +34,11 @@ If you know only one stop, enter it in the journey planner and leave the other f
 
 - Enter a listed landmark or choose **Use my location** for a one-time location check.
 - Choose **500 m**, **1 km** or **2 km**. Distances are measured in a straight line, so check where you can cross the road before choosing a stop.
-- Tap **Start here** to fill in your starting point, or **All buses at stop** to browse the routes serving that stop.
+- Tap **Start here** to fill in your starting point, or **All buses at stop** to browse the routes serving that stop. Both actions keep the platforms in your chosen radius. For names shared by several areas, check the nearby landmark.
 
 ## Preview a ride
 
-Open a route in the direction you want, then choose **View stop map → Preview ride**.
+Open a route in the direction you want, then choose **View stop map → Preview ride**. After planning a journey, you can start the preview at your boarding stop. The map highlights your part of the route and the preview names your exit.
 
 | If you want to… | Choose | What you’ll see |
 | --- | --- | --- |

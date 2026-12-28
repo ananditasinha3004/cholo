@@ -9,6 +9,18 @@ import {
 } from "./issues";
 import type { Route } from "./search";
 
+import { useBackLayer } from "./navigation";
+// Unconfirmed attempts stay in this tab only. Reopening the same direction
+// reuses the idempotency key even if the first server reply was lost.
+type Draft = {
+  issue: Issue | "";
+  stop: string;
+  note: string;
+  body: string;
+  id: string;
+};
+const drafts = new WeakMap<Route, Draft>();
+
 export function RouteReport({
   route,
   gtfs,
@@ -19,15 +31,31 @@ export function RouteReport({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [issue, setIssue] = useState<Issue | "">("");
-  const [stop, setStop] = useState("");
-  const [note, setNote] = useState("");
-  const [error, setError] = useState("");
+  const draft = drafts.get(route);
+  const controller = useRef<AbortController | null>(null);
+  const [issue, setIssue] = useState<Issue | "">(draft?.issue ?? "");
+  const [stop, setStop] = useState(draft?.stop ?? "");
+  const [note, setNote] = useState(draft?.note ?? "");
+  const [error, setError] = useState(
+    draft
+      ? "Delivery unconfirmed. Check your draft or retry the same report."
+      : "",
+  );
   const [pending, setPending] = useState(false);
   const [receipt, setReceipt] = useState("");
-  const attempt = useRef({ body: "", id: "" });
+  const attempt = useRef({ body: draft?.body ?? "", id: draft?.id ?? "" });
+  useBackLayer(true, () => dialog.current?.close());
   useEffect(() => {
     dialog.current?.showModal();
+    // Give the hosted inbox time to wake up while the rider fills the form.
+    if (import.meta.env.PROD)
+      void fetch("https://cholo-route-reports.onrender.com/healthz", {
+        mode: "no-cors",
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        signal: AbortSignal.timeout(30000),
+      }).catch(() => {});
+    return () => controller.current?.abort();
   }, []);
   useEffect(() => {
     if (receipt) dialog.current?.querySelector("button")?.focus();
@@ -48,9 +76,16 @@ export function RouteReport({
     const body = JSON.stringify(fields);
     setPending(true);
     setError("");
+    const request = new AbortController();
+    controller.current = request;
+    const timer = setTimeout(
+      () => request.abort(),
+      import.meta.env.PROD ? 90000 : 10000,
+    );
     try {
       if (attempt.current.body !== body)
         attempt.current = { body, id: crypto.randomUUID() };
+      drafts.set(route, { issue, stop, note, ...attempt.current });
       const response = await fetch(
         import.meta.env.PROD
           ? "https://cholo-route-reports.onrender.com/api/route-reports"
@@ -59,7 +94,7 @@ export function RouteReport({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...fields, id: attempt.current.id }),
-          signal: AbortSignal.timeout(import.meta.env.PROD ? 120000 : 10000),
+          signal: request.signal,
           redirect: "error",
         },
       );
@@ -71,12 +106,14 @@ export function RouteReport({
         );
       if (!response.ok || (await response.json()).id !== attempt.current.id)
         throw Error();
+      if (drafts.get(route)?.id === attempt.current.id) drafts.delete(route);
       setReceipt(attempt.current.id.slice(0, 8));
     } catch {
       setError(
         "Couldn’t confirm delivery. Check your connection and try again.",
       );
     } finally {
+      clearTimeout(timer);
       setPending(false);
     }
   }
@@ -86,9 +123,6 @@ export function RouteReport({
       className="reportDialog"
       ref={dialog}
       aria-labelledby="reportHeading"
-      onCancel={(event) => {
-        if (pending) event.preventDefault();
-      }}
       onClose={onClose}
       onKeyDown={(e) => {
         if (e.key === "Escape") e.stopPropagation();
@@ -185,21 +219,39 @@ export function RouteReport({
               Reports expire after {retentionDays} days. No GPS or contact
               details needed.
             </p>
-            {pending && import.meta.env.PROD && (
-              <p role="status">
-                Sending your report. The first submission may take a minute.
-              </p>
-            )}
-            {error && <p role="alert">{error}</p>}
-            <div className="reportActions">
-              <button type="button" onClick={() => dialog.current?.close()}>
-                Cancel
-              </button>
-              <button className="reportPrimary" type="submit">
-                {pending ? "Saving…" : "Submit report"}
-              </button>
-            </div>
           </fieldset>
+          {pending && (
+            <p role="status">
+              Sending your report. This can take a minute. Closing stops waiting
+              for a reply. Your draft stays in this tab if delivery is
+              unconfirmed.
+            </p>
+          )}
+          {error && <p role="alert">{error}</p>}
+          <div className="reportActions">
+            <button type="button" onClick={() => dialog.current?.close()}>
+              {pending ? "Close" : "Cancel"}
+            </button>
+            <button className="reportPrimary" type="submit" disabled={pending}>
+              {pending
+                ? "Saving…"
+                : error && attempt.current.id
+                  ? "Try again"
+                  : "Submit report"}
+            </button>
+          </div>
+          {!pending && drafts.has(route) && (
+            <button
+              type="button"
+              className="discardDraft"
+              onClick={() => {
+                drafts.delete(route);
+                dialog.current?.close();
+              }}
+            >
+              Discard draft
+            </button>
+          )}
         </form>
       )}
     </dialog>

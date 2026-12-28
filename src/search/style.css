@@ -335,12 +335,7 @@ article {
   white-space: nowrap;
   box-shadow: 0 1px 3px #1235;
 }
-.stopDot.terminal {
-  background: #ffca47;
-  color: #123f40;
-  line-height: 22px;
-  font-size: 12px;
-}
+
 .waitDot {
   background: #ad2964;
   border: 3px solid white;
@@ -353,21 +348,6 @@ article {
   font-weight: 600;
 }
 
-.overview .stopDot:not(.terminal) {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-  display: grid;
-  place-items: center;
-}
-.overview .stopDot:not(.terminal) span {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #125558;
-  border: 1px solid white;
-  font-size: 0;
-}
 .board {
   margin-top: 8px;
   color: #124443;
@@ -606,9 +586,7 @@ article {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.mapPanel.quietMap .stopMap .stopDot {
-  display: none;
-}
+
 .mapPanel .waitDot {
   background: #c31866;
   box-shadow:
@@ -1340,4 +1318,172 @@ nav button:disabled {
   .finder {
     align-self: start;
   }
+}
+
+/* Only overlap the illustration. Keep the recovery action above the form. */
+.planner {
+  margin-top: 12px;
+}
+.hero + .planner {
+  margin-top: -16px;
+}
+.finder > [role="alert"] {
+  padding: 10px 14px 0;
+  color: #763e05;
+  background: #fff5df;
+  border-radius: 10px;
+}
+.finder > [role="alert"] a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 10px;
+  font-weight: bold;
+}
+.previewNotice {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.42;
+  color: #435b59;
+}
+.heading h2:focus {
+  outline: none;
+}
+.heading h2:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #087b77;
+  outline-offset: 3px;
+}
+.via {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  margin: 12px 0;
+}
+.via select {
+  min-width: 0;
+  flex: 1;
+  border: 1px solid #b9c9c5;
+  padding: 10px 8px;
+  border-radius: 10px;
+  background: white;
+  min-height: 44px;
+}
+.connectionGroup:has(.alternatives) {
+  border: 1px solid #cbded7;
+  border-radius: 20px;
+  background: white;
+  margin-bottom: 14px;
+}
+.connectionGroup:has(.alternatives) .connection {
+  margin: 0;
+  border: 0;
+}
+.alternatives {
+  border-radius: 0 0 20px 20px;
+  background: #e1f2ed;
+  color: #145454;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.similar {
+  margin: 28px 0 14px;
+  font-size: 19px;
+}
+.previewStart:has(.plannedStart) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.previewStart .plannedStart {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  background: #ffca47;
+  color: #103935;
+  overflow-wrap: anywhere;
+  min-height: 44px;
+}
+.mapBar,
+.waitingPicker,
+.ridePreview,
+.mapDock,
+.sharing {
+  overflow-wrap: anywhere;
+}
+.exitStop {
+  font-weight: 700;
+}
+.markerChoices {
+  display: grid;
+  gap: 6px;
+  max-height: 140px;
+  overflow: auto;
+}
+.markerChoices button {
+  min-height: 44px;
+}
+.mapPanel .stopMap .stopDot {
+  display: grid;
+  place-items: center;
+  background: #125558;
+  border: 2px solid white;
+  color: white;
+  box-shadow: 0 1px 3px #1236;
+}
+.mapPanel .stopMap .stopDot.terminal {
+  background: #ffca47;
+  color: #123f40;
+}
+.mapPanel .stopMap .stopDot span {
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+  font: 700 12px/1 system-ui;
+}
+.mapPanel .stopMap .stopCluster {
+  border-radius: 10px;
+}
+.mapPanel.quietMap .stopMap .stopDot {
+  display: none;
+}
+.mapPanel .stopMap .stopDot:focus-visible {
+  outline: 3px solid #ae2548;
+  outline-offset: 1px;
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 540px) {
+  .mapPanel.expandedMap:has(.waitingPicker, .ridePreview, .previewStart) {
+    display: grid;
+    grid-template-columns: min(38vw, 335px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  .expandedMap .mapBar {
+    grid-column: 1 / -1;
+  }
+  .expandedMap :is(.waitingPicker, .ridePreview, .previewStart) {
+    grid-column: 1;
+    grid-row: 2 / -1;
+    overflow: auto;
+    max-height: none;
+    align-content: start;
+  }
+  .expandedMap .stopMap.leaflet-container {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 0;
+  }
+  .expandedMap .mapDock,
+  .expandedMap .stopMap + [role="status"] {
+    grid-column: 2;
+  }
+  .expandedMap .previewStart {
+    flex-wrap: wrap;
+  }
+}
+.reportDialog .discardDraft {
+  background: none;
+  font-size: 14px;
+  margin-top: 8px;
+  color: #9a3023;
 }

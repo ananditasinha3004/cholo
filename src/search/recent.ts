@@ -1,8 +1,17 @@
 import { useEffect, useState } from "react";
-import { key, type Query } from "./search";
+import { key, serviceKey, type Query } from "./search";
 
 function valid(value: unknown): value is string {
   return typeof value === "string" && value.length <= 160 && !!key(value);
+}
+
+function ids(value: unknown): string[] | undefined {
+  return Array.isArray(value) &&
+    value.length &&
+    value.length <= 100 &&
+    value.every(valid)
+    ? value
+    : undefined;
 }
 
 export function decodeHistory(raw: string | null): Query[] {
@@ -10,12 +19,29 @@ export function decodeHistory(raw: string | null): Query[] {
   if (!Array.isArray(list)) return [];
   const queries: Query[] = [];
   for (const item of list) {
+    const before = queries.length;
     if (item?.mode === "number" && valid(item.number))
-      queries.push({ mode: "number", number: item.number });
+      queries.push({
+        mode: "number",
+        number: item.number,
+        ...(item.exact === true ? { exact: true } : {}),
+      });
     if (item?.mode === "stop" && valid(item.value))
-      queries.push({ mode: "stop", value: item.value });
+      queries.push({
+        mode: "stop",
+        value: item.value,
+        ...(ids(item.ids) ? { ids: item.ids } : {}),
+      });
     if (item?.mode === "places" && valid(item.from) && valid(item.to))
-      queries.push({ mode: "places", from: item.from, to: item.to });
+      queries.push({
+        mode: "places",
+        from: item.from,
+        to: item.to,
+        ...(ids(item.fromIds) ? { fromIds: item.fromIds } : {}),
+        ...(ids(item.toIds) ? { toIds: item.toIds } : {}),
+      });
+    if (queries.length > before && valid(item.recentId))
+      queries[before].recentId = item.recentId;
     if (queries.length === 5) break;
   }
   return queries;
@@ -31,8 +57,10 @@ export function remember(list: Query[], query: Query) {
   const identity = (q: Query) =>
     JSON.stringify(
       q.mode === "places"
-        ? [q.mode, key(q.from), key(q.to)]
-        : [q.mode, key(q.mode === "stop" ? q.value : q.number)],
+        ? [q.mode, key(q.from), key(q.to), q.fromIds, q.toIds]
+        : q.mode === "stop"
+          ? [q.mode, key(q.value), q.ids]
+          : [q.mode, serviceKey(q.number)],
     );
   return [query, ...list.filter((q) => identity(q) !== identity(query))].slice(
     0,

@@ -1,6 +1,6 @@
 import type { Route } from "./search";
 type Point = [number, number];
-type Location = { name: string; point: Point; buses: Set<string> };
+type Location = { id?: string; name: string; point: Point; buses: Set<string> };
 export function locations(
   routes: Route[],
   pointsFor: (r: Route) => Point[] | undefined,
@@ -13,14 +13,19 @@ export function locations(
       const point = points[i];
       if (!point) return;
       const key = id ?? JSON.stringify([name, point]);
-      const item = stops.get(key) ?? { name, point, buses: new Set<string>() };
+      const item = stops.get(key) ?? {
+        id,
+        name,
+        point,
+        buses: new Set<string>(),
+      };
       item.buses.add(route.number);
       stops.set(key, item);
     });
   }
   return [...stops.values()];
 }
-function metres([lat, lng]: Point, [a, b]: Point) {
+export function metres([lat, lng]: Point, [a, b]: Point) {
   const rad = Math.PI / 180;
   const h =
     Math.sin(((a - lat) * rad) / 2) ** 2 +
@@ -32,16 +37,18 @@ function metres([lat, lng]: Point, [a, b]: Point) {
 export function closest(stops: Location[], center: Point, radius: number) {
   const groups = new Map<
     string,
-    { name: string; distance: number; buses: Set<string> }
+    { name: string; distance: number; ids: string[]; buses: Set<string> }
   >();
-  for (const { name, point, buses } of stops) {
+  for (const { id, name, point, buses } of stops) {
     const d = metres(center, point);
     if (d > radius) continue;
     const row = groups.get(name) ?? {
       name,
       distance: d,
+      ids: [] as string[],
       buses: new Set<string>(),
     };
+    if (id) row.ids.push(id);
     row.distance = Math.min(row.distance, d);
     buses.forEach((n) => row.buses.add(n));
     groups.set(name, row);

@@ -1,17 +1,19 @@
 import { Nearby } from "./Nearby";
 import { PlaceInput } from "./PlaceInput";
-import { indexStops } from "./suggestions";
+import { indexStops, resolveNames } from "./suggestions";
 import { useHistory, queryTitle, remember } from "./recent";
 import { routeKey, useFavourites } from "./favourites";
 import { SharingPreview } from "./sharing";
 import { RouteReport } from "./RouteReport";
 import { RouteMap } from "./RouteMap";
 import { local, osmRoute } from "./local";
-import { useMemo, useState } from "react";
+import { visitSearch } from "./navigation";
+import { useMemo, useState, useEffect, useEffectEvent } from "react";
 import { createRoot } from "react-dom/client";
 
 import {
-  key,
+  numberKey,
+  numberRank,
   search,
   lengthOf,
   type Journey,
@@ -52,6 +54,10 @@ function App() {
   const [from, setFrom] = useState(""),
     [to, setTo] = useState(""),
     [number, setNumber] = useState("");
+  const [fromIds, setFromIds] = useState<string[]>(),
+    [toIds, setToIds] = useState<string[]>();
+  const [nearStart, setNearStart] = useState("");
+  const [via, setVia] = useState("");
   const planningTrip = mode === "planner" && !!from.trim() && !!to.trim();
   const [selection, setSelection] = useState<{
     query: Query;
@@ -62,30 +68,72 @@ function App() {
   const history = useHistory(gtfs);
   const [recentOpen, setRecentOpen] = useState(false);
   function revealResults() {
-    requestAnimationFrame(() =>
-      document.querySelector(".results")?.scrollIntoView({ block: "start" }),
-    );
+    queueMicrotask(() => {
+      document
+        .querySelector<HTMLElement>(".results h2")
+        ?.focus({ preventScroll: true });
+      document.querySelector(".results")?.scrollIntoView({ block: "start" });
+    });
   }
-  function runSearch(next: Query) {
-    revealResults();
+  function runSearch(next: Query, restore = false) {
+    setVia("");
     setRecentOpen(false);
     setLimit(10);
     const result = search(routes, next);
     setChanges(typeof result !== "string" && !!result[0]?.second);
     setSelection({ query: next, result });
     setShowSaved(false);
-    if (typeof result !== "string")
-      history.update(remember(history.items, next));
+    if (typeof result !== "string" && !restore) {
+      const recentId = next.recentId ?? crypto.randomUUID();
+      history.update(remember(history.items, { ...next, recentId }));
+      visitSearch(recentId);
+    }
+    if (restore) return;
+    if (
+      typeof result === "string" &&
+      result.startsWith("Several") &&
+      next.mode !== "number"
+    ) {
+      const origin =
+        next.mode === "places"
+          ? resolveNames(routes, next.from).size > 1
+          : !!from.trim();
+      requestAnimationFrame(() => {
+        const field = document.querySelector<HTMLInputElement>(
+          origin
+            ? ".fields .placeField:first-child input"
+            : ".fields .placeField:last-of-type input",
+        );
+        field?.blur();
+        field?.focus();
+        field?.scrollIntoView({ block: "center" });
+      });
+    } else revealResults();
   }
-  function repeat(next: Query) {
+  function repeat(next: Query, restore = false) {
     setMode(next.mode === "number" ? "number" : "planner");
     if (next.mode === "number") setNumber(next.number);
     else {
+      setFromIds(next.mode === "places" ? next.fromIds : next.ids);
+      setToIds(next.mode === "places" ? next.toIds : undefined);
       setFrom(next.mode === "places" ? next.from : next.value);
       setTo(next.mode === "places" ? next.to : "");
     }
-    runSearch(next);
+    runSearch(next, restore);
   }
+  const restore = useEffectEvent(() => {
+    const item = history.items.find(
+      (q) => q.recentId && q.recentId === window.history.state?.searchId,
+    );
+    if (item) repeat(item, true);
+    else resetResults();
+  });
+  useEffect(() => {
+    if (window.history.state?.searchId) restore();
+    const onRestore = () => restore();
+    window.addEventListener("cholo-restore", onRestore);
+    return () => window.removeEventListener("cholo-restore", onRestore);
+  }, []);
   const favourites = useMemo(
     () => routes.filter((route) => saved.ids.has(routeKey(route, gtfs))),
     [routes, saved.ids, gtfs],
@@ -114,19 +162,37 @@ function App() {
     [routes, selection, showSaved, favourites],
   );
   const planning = submitted?.mode === "places" && Array.isArray(all);
-  const result =
+  const filtered =
     planning && Array.isArray(all)
       ? all.filter((j) => !!j.second === changes)
       : all;
+  const transfers = new Map<string, Journey[]>();
+  if (planning && Array.isArray(all))
+    for (const j of all) {
+      if (!j.second) continue;
+      const stop = j.second.route.stops[j.second.start].name;
+      if (!transfers.has(stop)) transfers.set(stop, []);
+      transfers.get(stop)!.push(j);
+    }
+  const grouped = planning && changes && !via;
+  const result = grouped
+    ? [...transfers.values()].map((j) => j[0])
+    : planning && changes && via !== "*"
+      ? (transfers.get(via) ?? [])
+      : filtered;
+  const visibleCount = grouped ? Math.max(5, limit - 5) : limit;
+  const similarStart =
+    submitted?.mode === "number" && Array.isArray(result)
+      ? result.findIndex(
+          (j) => numberRank(j.route.number, submitted.number) > 1,
+        )
+      : -1;
   const direct = Array.isArray(all) ? all.filter((j) => !j.second).length : 0;
   function options(list: string[], input: string) {
-    const term = key(input);
+    const term = numberKey(input);
     return list
-      .filter((n) => key(n).includes(term))
-      .sort(
-        (a, b) =>
-          Number(key(b).startsWith(term)) - Number(key(a).startsWith(term)),
-      )
+      .filter((n) => numberKey(n).includes(term))
+      .sort((a, b) => numberRank(a, input) - numberRank(b, input))
       .slice(0, 60)
       .map((n) => <option key={n} value={n} />);
   }
@@ -138,8 +204,11 @@ function App() {
         index={names}
         value={origin ? from : to}
         other={origin ? to : from}
+        otherIds={origin ? toIds : fromIds}
         change={(value) => {
           (origin ? setFrom : setTo)(value);
+          if (value !== (origin ? from : to))
+            (origin ? setFromIds : setToIds)(undefined);
           resetResults();
         }}
       />
@@ -175,12 +244,26 @@ function App() {
                 runSearch(
                   mode === "planner"
                     ? planningTrip
-                      ? { mode: "places", from: from.trim(), to: to.trim() }
-                      : { mode: "stop", value: from.trim() || to.trim() }
+                      ? {
+                          mode: "places",
+                          from: from.trim(),
+                          to: to.trim(),
+                          fromIds,
+                          toIds,
+                        }
+                      : {
+                          mode: "stop",
+                          value: from.trim() || to.trim(),
+                          ids: from.trim() ? fromIds : toIds,
+                        }
                     : { mode: "number", number: number.trim() },
                 );
               }}
             >
+              <p className="previewNotice">
+                Routes are being checked. Bus movement and arrival times are
+                simulated.
+              </p>
               <nav aria-label="Search mode">
                 {modes.map(({ id, label }) => (
                   <button
@@ -189,6 +272,7 @@ function App() {
                     aria-pressed={mode === id}
                     onClick={() => {
                       if (mode === id) return;
+                      setNearStart("");
                       setMode(id);
                       resetResults();
                     }}
@@ -200,14 +284,19 @@ function App() {
               {mode === "nearby" ? (
                 <Nearby
                   key={String(gtfs)}
+                  initial={nearStart}
                   routes={routes}
                   index={names}
-                  choose={(name, board) => {
-                    if (!board) repeat({ mode: "stop", value: name });
+                  choose={(name, board, ids) => {
+                    if (!board) repeat({ mode: "stop", value: name, ids });
                     else {
                       setMode("planner");
                       setFrom(name);
-                      if (to === name) setTo("");
+                      setFromIds(ids);
+                      if (to === name) {
+                        setTo("");
+                        setToIds(undefined);
+                      }
                       resetResults();
                       requestAnimationFrame(() =>
                         document
@@ -230,6 +319,8 @@ function App() {
                         aria-label="Swap stops"
                         onClick={() => {
                           setFrom(to);
+                          setFromIds(toIds);
+                          setToIds(fromIds);
                           setTo(from);
                           resetResults();
                         }}
@@ -238,8 +329,8 @@ function App() {
                       </button>
                       {field(false)}
                       <p>
-                        Enter both stops to compare direct trips and trips with
-                        one change. Enter one to see buses there.
+                        Enter one stop to see buses there or two to plan a trip.
+                        Try English or বাংলা.
                       </p>
                     </div>
                   ) : (
@@ -337,7 +428,7 @@ function App() {
                   <button
                     key={bus}
                     onClick={() => {
-                      repeat({ mode: "number", number: bus });
+                      repeat({ mode: "number", number: bus, exact: true });
                     }}
                   >
                     {bus}
@@ -375,10 +466,13 @@ function App() {
                   aria-label="Catalogue"
                   value={gtfs ? "gtfs" : "osm"}
                   onChange={(e) => {
+                    setNearStart("");
                     setGtfs(e.target.value === "gtfs");
                     setRecentOpen(false);
                     resetResults();
                     setFrom("");
+                    setFromIds(undefined);
+                    setToIds(undefined);
                     setTo("");
                     setNumber("");
                   }}
@@ -396,7 +490,7 @@ function App() {
           </div>
           <div className="results">
             <div className="heading">
-              <h2>
+              <h2 tabIndex={-1}>
                 {showSaved
                   ? "Saved routes"
                   : submitted
@@ -415,7 +509,7 @@ function App() {
               <>
                 <nav className="filters">
                   {["Direct", "1 change"].map((label, i) => {
-                    const count = i ? all.length - direct : direct;
+                    const count = i ? transfers.size : direct;
                     return (
                       <button
                         key={label}
@@ -423,17 +517,41 @@ function App() {
                         aria-pressed={changes === !!i}
                         onClick={() => {
                           setChanges(!!i);
+                          setVia("");
                           setLimit(10);
                         }}
                       >
-                        {label} ({count})
+                        {label} ({count}
+                        {i ? " stops" : ""})
                       </button>
                     );
                   })}
                 </nav>
+                {changes && (
+                  <label className="via">
+                    Change at
+                    <select
+                      value={via}
+                      onChange={(e) => {
+                        setVia(e.target.value);
+                        setLimit(10);
+                      }}
+                    >
+                      <option value="">Fewest stops per transfer</option>
+                      <option value="*">
+                        All connections ({all.length - direct})
+                      </option>
+                      {[...transfers].map(([name, options]) => (
+                        <option key={name} value={name}>
+                          {name} ({options.length})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <p className="note">
                   {changes
-                    ? "Change at the listed stop. Connections and wait times are unverified."
+                    ? "Fewest stops first. Connections and wait times are unverified."
                     : "Fewest stops first. Timetables are unavailable."}
                 </p>
               </>
@@ -445,11 +563,34 @@ function App() {
                   a bus to keep that direction here.
                 </article>
               ) : typeof result === "string" ? (
-                <article>{result}</article>
+                <article>
+                  {result}
+                  {submitted?.mode === "places" &&
+                    result.startsWith("No direct") && (
+                      <button
+                        className="locate"
+                        onClick={() => {
+                          setNearStart(submitted.from);
+                          setMode("nearby");
+                          resetResults();
+                          requestAnimationFrame(() =>
+                            document
+                              .querySelector(".near")
+                              ?.scrollIntoView({ block: "start" }),
+                          );
+                        }}
+                      >
+                        Explore stops near {submitted.from}
+                      </button>
+                    )}
+                </article>
               ) : (
                 result
-                  .slice(0, showSaved ? undefined : submitted ? limit : 2)
-                  .map((journey) => {
+                  .slice(
+                    0,
+                    showSaved ? undefined : submitted ? visibleCount : 2,
+                  )
+                  .map((journey, index) => {
                     const { second } = journey;
                     const cards = (second ? [journey, second] : [journey]).map(
                       ({ route, start, end }, leg) => {
@@ -477,14 +618,37 @@ function App() {
                               <b>{route.number}</b>
                               <div>
                                 <strong>
-                                  {stops[0].name} → {stops.at(-1)?.name}
+                                  {trip
+                                    ? "Towards " + stops.at(-1)?.name
+                                    : stops[0].name +
+                                      " → " +
+                                      stops.at(-1)?.name}
                                 </strong>
                                 <p>
-                                  {stops.length} stops
+                                  {trip
+                                    ? "Ride " +
+                                      (end - start) +
+                                      (end - start === 1 ? " stop" : " stops")
+                                    : stops.length + " stops"}
                                   {!gtfs && " · One direction only"}
                                 </p>
                               </div>
                             </div>
+                            {submitted?.mode === "stop" && (
+                              <div className="trip">
+                                Stops at <strong>{stops[start].name}</strong>
+                              </div>
+                            )}
+                            {trip && (
+                              <div className="trip">
+                                Board at <strong>{stops[start].name}</strong>{" "}
+                                and get off at{" "}
+                                <strong>{stops[end].name}</strong> after{" "}
+                                {end - start}{" "}
+                                {end - start === 1 ? "stop" : "stops"}.
+                              </div>
+                            )}
+
                             <div className="routeTools">
                               <button
                                 className="saveRoute"
@@ -530,22 +694,12 @@ function App() {
                                 Report error
                               </button>
                             </div>
-                            {submitted?.mode === "stop" && (
-                              <div className="trip">
-                                Stops at <strong>{stops[start].name}</strong>
-                              </div>
-                            )}
-                            {trip && (
-                              <div className="trip">
-                                Board at <strong>{stops[start].name}</strong>{" "}
-                                and get off at{" "}
-                                <strong>{stops[end].name}</strong> after{" "}
-                                {end - start}{" "}
-                                {end - start === 1 ? "stop" : "stops"}.
-                              </div>
-                            )}
-
-                            <RouteMap route={route} start={start} end={end} />
+                            <RouteMap
+                              trip={trip}
+                              route={route}
+                              start={start}
+                              end={end}
+                            />
                             <details open={trip && result.length === 1}>
                               <summary>View all {stops.length} stops</summary>
                               <ol>
@@ -607,46 +761,71 @@ function App() {
                         );
                       },
                     );
-                    if (!second) return cards;
+                    if (!second)
+                      return index === similarStart && similarStart > 0
+                        ? [
+                            <h3 key="similar" className="similar">
+                              Similar numbers
+                            </h3>,
+                            ...cards,
+                          ]
+                        : cards;
+                    const changeStop = second.route.stops[second.start].name;
+                    const alternatives =
+                      (transfers.get(changeStop)?.length ?? 1) - 1;
                     return (
-                      <details
-                        className="connection"
+                      <div
                         key={JSON.stringify([
                           submitted,
                           journey.route.id,
                           second.route.id,
                         ])}
+                        className="connectionGroup"
                       >
-                        <summary className="overview">
-                          <strong>
-                            {journey.route.number} → {second.route.number}
-                          </strong>{" "}
-                          · {lengthOf(journey) + lengthOf(second)} stops
-                          <span>
-                            Board at{" "}
-                            <b>{journey.route.stops[journey.start].name}</b> ·{" "}
-                            {lengthOf(journey)}{" "}
-                            {lengthOf(journey) === 1 ? "stop" : "stops"}
-                          </span>
-                          <span>
-                            Change at{" "}
-                            <b>{second.route.stops[second.start].name}</b> ·{" "}
-                            {lengthOf(second)}{" "}
-                            {lengthOf(second) === 1 ? "stop" : "stops"}
-                          </span>
-                          <span>
-                            Get off at{" "}
-                            <b>{second.route.stops[second.end].name}</b>
-                          </span>
-                        </summary>
-                        {cards}
-                      </details>
+                        <details className="connection">
+                          <summary className="overview">
+                            <strong>
+                              {journey.route.number} → {second.route.number}
+                            </strong>{" "}
+                            · {lengthOf(journey) + lengthOf(second)} stops
+                            <span>
+                              Board at{" "}
+                              <b>{journey.route.stops[journey.start].name}</b> ·{" "}
+                              {lengthOf(journey)}{" "}
+                              {lengthOf(journey) === 1 ? "stop" : "stops"}
+                            </span>
+                            <span>
+                              Change at{" "}
+                              <b>{second.route.stops[second.start].name}</b> ·{" "}
+                              {lengthOf(second)}{" "}
+                              {lengthOf(second) === 1 ? "stop" : "stops"}
+                            </span>
+                            <span>
+                              Get off at{" "}
+                              <b>{second.route.stops[second.end].name}</b>
+                            </span>
+                          </summary>
+                          {cards}
+                        </details>
+                        {grouped && alternatives > 0 && (
+                          <button
+                            className="alternatives"
+                            onClick={() => {
+                              setVia(changeStop);
+                              setLimit(10);
+                              revealResults();
+                            }}
+                          >
+                            See {alternatives} more via {changeStop}
+                          </button>
+                        )}
+                      </div>
                     );
                   })
               )}
               {submitted &&
                 typeof result !== "string" &&
-                result.length > limit && (
+                result.length > visibleCount && (
                   <button onClick={() => setLimit(limit + 10)}>
                     Show more results
                   </button>

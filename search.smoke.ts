@@ -2,8 +2,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { chromium, webkit } from "playwright";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
-const server = await createServer({ server: { host: "127.0.0.1", port: 0 } });
-await server.listen();
+const deployed = process.env.CHOLO_PREVIEW_URL;
+const server = deployed
+  ? undefined
+  : await createServer({ server: { host: "127.0.0.1", port: 0 } });
+await server?.listen();
+const base = deployed ?? server!.resolvedUrls!.local[0];
 try {
   for (const engine of [chromium, webkit]) {
     const browser = await engine.launch(
@@ -15,8 +19,8 @@ try {
         isMobile: true,
         hasTouch: true,
       });
-      touch.setDefaultTimeout(6000);
-      await touch.goto(server.resolvedUrls!.local[0] + "search.html");
+      touch.setDefaultTimeout(deployed ? 20000 : 6000);
+      await touch.goto(base + "search.html");
       const tabs = touch.getByRole("navigation", { name: "Search mode" });
       const active = tabs.locator('[aria-pressed="true"]');
       await active.waitFor();
@@ -140,8 +144,45 @@ try {
         await touch.locator(".submit").tap();
         await tapButton(/^1 change/);
         await connection.waitFor();
+        const viaNames = await touch
+          .locator(".overview span:nth-of-type(2) b")
+          .allTextContents();
+        assert.equal(viaNames.length, 5);
+        assert.equal(new Set(viaNames).size, 5);
+        await touch.locator(".alternatives").first().tap();
+        assert.ok((await touch.locator(".connection").count()) > 1);
         await tapButton(/^Direct/);
         assert.equal(await connection.count(), 0);
+        await touch.route("https://tile.openstreetmap.org/**", (r) =>
+          r.abort(),
+        );
+        const first = touch.locator("article").first();
+        await first.getByText("View stop map").tap();
+        await first.getByText("↗ Full screen").tap();
+        await first.getByText("Preview from Sealdah Railway Station").tap();
+        await first
+          .getByText("Waiting at Sealdah Railway Station", { exact: true })
+          .waitFor();
+        await first
+          .getByText("Get off at Lake Town", { exact: true })
+          .waitFor();
+        await touch.goBack();
+        await first.getByText("End preview").waitFor({ state: "detached" });
+        await first.getByText("Preview ride").tap();
+        await touch.setViewportSize({ width: 740, height: 360 });
+        await touch.locator(".waitingPicker").waitFor();
+        assert.ok(
+          (await touch.locator(".stopMap").boundingBox())!.height >= 150,
+        );
+        await touch.goBack();
+        await touch.locator(".waitingPicker").waitFor({ state: "detached" });
+        await touch.goBack();
+        await touch.locator(".expandedMap").waitFor({ state: "detached" });
+        await touch.goBack();
+        await touch.locator(".mapPanel").waitFor({ state: "detached" });
+        await first.getByText("View stop map").waitFor();
+        assert.equal(await toField.inputValue(), "Lake Town");
+        assert.equal(new URL(touch.url()).search, "");
       }
       await touch.close();
 
@@ -149,7 +190,7 @@ try {
         viewport: { width: 360, height: 740 },
       });
       const page = await context.newPage();
-      page.setDefaultTimeout(5000);
+      page.setDefaultTimeout(deployed ? 20000 : 5000);
       const gpsRequests: string[] = [];
       context.on("console", (message) => {
         if (message.text().startsWith("GPS requested"))
@@ -162,7 +203,7 @@ try {
           });
         }
       }
-      await page.goto(server.resolvedUrls!.local[0] + "search.html");
+      await page.goto(base + "search.html");
       const click = (name: string) =>
         page.getByRole("button", { name }).click();
       await page
@@ -221,8 +262,7 @@ try {
         await page.getByText(/Saved routes .0./).waitFor();
         const requests: string[] = [];
         page.on("request", (req) => {
-          if (!req.url().startsWith(server.resolvedUrls!.local[0]))
-            requests.push(req.url());
+          if (!req.url().startsWith(base)) requests.push(req.url());
         });
         for (const bus of ["S-9", "46B"]) {
           await page
@@ -237,17 +277,23 @@ try {
             const card = cards.nth(i);
             await card.getByText("View stop map").click();
             const panel = card.locator(".mapPanel");
-            await panel.getByText("No live buses currently shared").waitFor();
+            await panel.getByText("Simulation only · No shared bus").waitFor();
             assert.ok(
               (await panel.innerText()).includes("Awaiting verification"),
             );
             assert.equal(
-              await panel.locator(".stopDot").count(),
+              await panel
+                .locator(".stopDot")
+                .evaluateAll((dots) =>
+                  dots.reduce(
+                    (sum, dot) => sum + Number(dot.getAttribute("data-count")),
+                    0,
+                  ),
+                ),
               pattern.ids.length,
             );
-            assert.equal(
-              await panel.locator(".leaflet-overlay-pane path").count(),
-              0,
+            assert.ok(
+              (await panel.locator(".leaflet-overlay-pane path").count()) > 0,
             );
             await panel.locator("select").selectOption("3");
             await click("Wait at selected stop");
@@ -280,15 +326,14 @@ try {
         await page.reload();
         await page.locator(".board").first().waitFor();
         const viewer = await page.context().newPage();
-        viewer.setDefaultTimeout(5000);
+        viewer.setDefaultTimeout(deployed ? 20000 : 5000);
         viewer.on("request", (req) => {
-          if (!req.url().startsWith(server.resolvedUrls!.local[0]))
-            requests.push(req.url());
+          if (!req.url().startsWith(base)) requests.push(req.url());
         });
         await viewer.goto(page.url());
         await page.evaluate(monitorLocation);
         await viewer.evaluate(monitorLocation);
-        const empty = "No live buses currently shared";
+        const empty = "Simulation only · No shared bus";
         for (const bus of ["S-9", "46B"]) {
           for (const p of [viewer, page])
             await p
@@ -511,11 +556,8 @@ try {
         assert.ok((await mapFrame.boundingBox())!.height >= 300);
         await page.getByText(/Some street tiles/).waitFor();
         await page.getByText("OpenStreetMap contributors").first().waitFor();
-        assert.equal(await page.locator(".stopDot:visible").count(), 0);
-        await page
-          .getByRole("button", { name: "Options", exact: true })
-          .press("Enter");
-        await click("Show stop markers");
+        // A street outage must bring the stop markers back automatically.
+        assert.ok((await page.locator(".stopDot:visible").count()) > 0);
         await page.locator(".stopDot").first().waitFor();
         await click("Options");
         await click("Zoom to streets near");
@@ -671,7 +713,17 @@ try {
       assert.equal(await page.locator("li").count(), 33);
       await click("View stop map");
       await page.getByText(/Preview ride/).waitFor();
-      assert.equal(await page.locator(".stopDot").count(), 33);
+      assert.equal(
+        await page
+          .locator(".stopDot")
+          .evaluateAll((dots) =>
+            dots.reduce(
+              (sum, dot) => sum + Number(dot.getAttribute("data-count")),
+              0,
+            ),
+          ),
+        33,
+      );
       await click("Close map");
       assert.ok(
         await page.evaluate(
@@ -724,5 +776,5 @@ try {
     }
   }
 } finally {
-  await server.close();
+  await server?.close();
 }

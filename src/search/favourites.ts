@@ -9,8 +9,8 @@ export function routeKey(route: Route, gtfs: boolean) {
     gtfs ? "gtfs" : "osm",
     route.id,
     route.number,
-    route.stops[0].name,
-    route.stops.at(-1)?.name,
+    route.stops[0].original ?? route.stops[0].name,
+    route.stops.at(-1)?.original ?? route.stops.at(-1)?.name,
   ]);
 }
 

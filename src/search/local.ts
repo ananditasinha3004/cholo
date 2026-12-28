@@ -1,9 +1,17 @@
+import { catalogueStops, localAliases } from "./places";
 import type { Route } from "./search";
 import type { GapPaths } from "./road";
 import osmRoads from "./s9-roads.json";
 import osmMap from "./s9-map.json";
 import draft from "./s9.json";
-export const osmRoute: Route = { ...draft, id: "osm-15351819" };
+export const osmRoute: Route = {
+  ...draft,
+  stops: draft.stops.map((s) => ({
+    ...s,
+    aliases: [...s.aliases, ...localAliases(s.name)],
+  })),
+  id: "osm-15351819",
+};
 type Feed = {
   status: string;
   patches?: Record<string, Record<number, number>>;
@@ -66,9 +74,27 @@ export async function loadRoads(route: Route) {
 }
 async function hostedFeed(): Promise<Feed | undefined> {
   try {
-    const data = await compressed("/stops-c4f14ab0.gz");
-    if (data.patterns.length !== 2442) throw Error("Incomplete catalogue");
-    return data;
+    const data = await compressed("/stops-c4f14ab0-v2.gz");
+    if (
+      data.patterns.length !== 2442 ||
+      data.platforms.length !== 8720 ||
+      data.status !== "Awaiting verification"
+    )
+      throw Error("Incomplete catalogue");
+    const names: Feed["names"] = {},
+      coordinates: NonNullable<Feed["coordinates"]> = {};
+    for (const [id, name, lat, lng] of data.platforms) {
+      if (!name || !Number.isFinite(lat) || !Number.isFinite(lng))
+        throw Error("Invalid platform");
+      names[id] = name;
+      coordinates[id] = [lat, lng];
+    }
+    for (const pattern of data.patterns) {
+      if (pattern.state !== "draft" || !pattern.ids.length)
+        throw Error("Invalid pattern");
+      pattern.ids = pattern.ids.map((i: number) => data.platforms[i][0]);
+    }
+    return { status: data.status, patterns: data.patterns, names, coordinates };
   } catch {
     return undefined;
   }
@@ -83,12 +109,7 @@ export const local: Route[] = [];
 if (feed) {
   if (feed.status !== "Awaiting verification")
     throw Error("Unexpected feed status");
-  const stops = new Map(
-    Object.entries(feed.names).map(([id, name]) => [
-      id,
-      { id, name, aliases: [] },
-    ]),
-  );
+  const stops = catalogueStops(feed.names, feed.coordinates!);
   for (const { ids, state, trip, shape, group, ...route } of feed.patterns) {
     if (state !== "draft") throw Error("Expected draft");
     const pattern = {

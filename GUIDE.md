@@ -2,7 +2,7 @@
 
 [Back to Cholo](README.md)
 
-[Search Kolkata buses](https://kolkata-bus-phase1.onrender.com/search.html) or open the [invitation-only tracker](https://kolkata-bus-phase1.onrender.com/). The hosted preview includes saved routes, recent searches and stop suggestions. Try **46B** or search from **Sealdah Railway Station** to **Lake Town**. Use **Report error** to flag a problem with a particular direction.
+[Search Kolkata buses](https://cholo.ananditaa.xyz/) or open the [invitation-only tracker](https://kolkata-bus-phase1.onrender.com/). The hosted preview includes saved routes, recent searches and stop suggestions. Try **46B** or search from **Sealdah Railway Station** to **Lake Town**. Use **Report error** to flag a problem with a particular direction.
 
 **Draft data.** Bus positions and arrival times are simulated. All route data is awaiting independent verification. A fresh clone includes the 33-stop S-9 draft from Karunamoyee to Jadavpur 8B. The hosted site defaults to the unofficial Kolkata feed with 2,399 bus route IDs, 2,442 trip patterns and 8,720 stop IDs. The catalogue selector also offers the separate S-9 draft.
 
@@ -21,17 +21,17 @@ The browser opens `/search.html`. Search for **S9** by bus number or try **Dhapa
 
 ### Journey planner and nearby stops
 
-With the local Kolkata catalogue, try **Sealdah Railway Station** to **Salt Lake Stadium**. The planner groups direct and one-change journeys and sorts each by stops travelled. Expand a connection to see both route cards. Changes require different bus numbers and the same stop ID in the correct order on both routes. The planner keeps the shortest option per pair of route patterns. It excludes walking transfers and has no schedule or wait-time information. The single-route S-9 catalogue only supports direct journeys.
+With the local Kolkata catalogue, try **Sealdah Railway Station** to **Salt Lake Stadium**. The planner groups direct and one-change journeys and sorts each by stops travelled. The first five connections use distinct change stops. Use **Change at** to see the options at one stop or all connections. Expand a connection to see both route cards. Changes require different bus numbers and the same stop ID in the correct order on both routes. The planner keeps the shortest option per pair of route patterns. It excludes walking transfers and has no schedule or wait-time information. The single-route S-9 catalogue only supports direct journeys.
 
-Under **Nearby**, enter a listed stop or choose **Use my location** for a one-time browser location request. Coordinates stay in memory on the device. Choose 500 m, 1 km or 2 km for straight-line distances. Searching around a name uses its first listed point. Results group matching names and show the distance to the closest point in range. **Start here** fills in the origin. **All buses at stop** searches the whole catalogue by name. As with other searches, the browser can remember the stop name.
+Under **Nearby**, enter a listed stop or choose **Use my location** for a one-time browser location request. Coordinates stay in memory on the device. Choose 500 m, 1 km or 2 km for straight-line distances. When a name covers several areas, choose a suggestion using its nearest listed landmark. These labels are inferred from catalogue coordinates. Results show the closest platform in range for each stop. **Start here** and **All buses at stop** retain only the listed platforms inside that radius. Swapping endpoints and repeating a recent search preserve the same selection.
 
 ### Stop suggestions
 
-Under **Journey planner**, type a stop or landmark from the selected catalogue. Suggestions support aliases, word prefixes in any order and common abbreviations like “KPC hosp”. Use the arrow keys and Enter or tap a suggestion. Escape closes the list. A **Similar spelling** suggestion requires explicit selection. With one listed endpoint filled in, **Direct route** indicates the stops appear in order in a draft route. This is not a live service guarantee. The waiting-stop picker uses the same name matching within a single route.
+Under **Journey planner**, type a stop or landmark from the selected catalogue. Suggestions support aliases, word prefixes in any order and common abbreviations like “KPC hosp”. Try **শিয়ালদহ**, **লেক টাউন** or **Kolkata Airport**. Bengali names cover selected locations. Bus number search accepts Bengali digits, including **২১১**, and ranks exact labels first. Use the arrow keys and Enter or tap a suggestion. Escape closes the list. A **Similar spelling** suggestion requires explicit selection. With one listed endpoint filled in, **Direct route** indicates the stops appear in order in a draft route. This is not a live service guarantee. The waiting-stop picker uses the same name matching within a single route.
 
 ### Recent searches and saved routes
 
-**Recent searches** keeps the last five successful bus, stop or journey searches per catalogue in this browser. Open the list to repeat a search, remove one with × or clear the current catalogue’s list. Repeating a search moves it to the top. Blocked storage limits history to this tab. History excludes GPS, map pins and unsubmitted text.
+**Recent searches** keeps the last five successful bus, stop or journey searches per catalogue in this browser. Open the list to repeat a search, remove one with × or clear the current catalogue’s list. Repeating a search moves it to the top. Blocked storage limits history to this tab. Reload can restore a recent search. Browser Back closes open map controls before returning to results. History excludes GPS, map pins and unsubmitted text.
 
 Choose **Save route** on a result to bookmark that direction. **Saved routes** lists favourites for the selected catalogue. **Back to search results** restores the previous search. Choose **Saved · Remove** to forget a route.
 
@@ -39,7 +39,7 @@ Favourites store the catalogue, route ID, bus number and endpoints only in this 
 
 ## Preview a ride
 
-Choose **View stop map** and then **Preview ride**.
+Choose **View stop map** and then **Preview ride**. For a planned trip you can start at the suggested boarding stop and see where to get off. Tap a grouped marker to zoom in.
 
 | Option | What happens |
 | --- | --- |
@@ -65,7 +65,7 @@ The map preview never requests GPS. Search history and waiting points stay in th
 
 ## Report a route error
 
-Choose **Report error** beside **Save route** on the result for the affected direction. Select the problem and, if relevant, the numbered stop. For a missing stop, give its name and where it belongs. Leave personal details and private addresses out of the note. **Submit report** confirms the save with a reference. A failed request leaves the form open for retry.
+Choose **Report error** beside **Save route** on the result for the affected direction. Select the problem and, if relevant, the numbered stop. For a missing stop, give its name and where it belongs. Leave personal details and private addresses out of the note. **Submit report** confirms the save with a reference. You can close a slow submission. Until the page reloads, reopening that direction recovers the unconfirmed draft. **Try again** reuses the same reference for an unchanged report.
 
 ### Hosted reports
 
@@ -113,7 +113,7 @@ Run these commands from the repository root. Automated tests use simulated data 
 | `npm run smoke:search` | Mobile search, saved routes, history and maps, with additional sharing and ride checks when the local feed is available |
 | `npm run build` | Type checking and production builds for the tracker and Kolkata search |
 
-Install the WebKit browser with `npx playwright install webkit` if needed. The production build serves the tracker at `/` and the public map at `/search.html`.
+Install the WebKit browser with `npx playwright install webkit` if needed. Run `CHOLO_PREVIEW_URL=https://cholo.ananditaa.xyz/ npm run smoke:search` to repeat the simulated planner checks against the hosted site. The custom domain opens the planner at `/`. The Render hostname keeps the invitation-only tracker at `/`. Both serve the planner at `/search.html`.
 
 The optional development file `src/search/gtfs.local.json` is ignored by Git. When present, its catalogue opens by default and the selector lets you return to the S-9 draft. The full local continuity check covers 2,442 trip patterns and 69,918 sections. That check skips automatically without the file. Keep source downloads, private feeds, completed forms and credentials out of the repository.
 

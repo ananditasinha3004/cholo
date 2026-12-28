@@ -1,3 +1,4 @@
+import { digits } from "./places";
 import type { Route } from "./search";
 
 const shortForms = new Map([
@@ -13,9 +14,11 @@ const shortForms = new Map([
 ]);
 
 function words(value: string) {
-  return (value.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).map(
-    (word) => shortForms.get(word) ?? word,
-  );
+  return (
+    digits(value)
+      .toLowerCase()
+      .match(/[\p{L}\p{M}\p{N}]+/gu) ?? []
+  ).map((word) => shortForms.get(word) ?? word);
 }
 
 function variant(value: string) {
@@ -23,7 +26,11 @@ function variant(value: string) {
   return { tokens, compact: tokens.join("") };
 }
 
+type Index = { name: string; variants: ReturnType<typeof variant>[] }[];
+const indices = new WeakMap<Route[], Index>();
 export function indexStops(routes: Route[]) {
+  const cached = indices.get(routes);
+  if (cached) return cached;
   const names = new Map<string, Set<string>>();
   for (const { stops } of routes)
     for (const { name, aliases } of stops) {
@@ -34,23 +41,32 @@ export function indexStops(routes: Route[]) {
       }
       for (const alias of aliases) labels.add(alias);
     }
-  return [...names].map(([name, labels]) => ({
+  const index = [...names].map(([name, labels]) => ({
     name,
     variants: [...labels].map(variant),
   }));
+  indices.set(routes, index);
+  return index;
 }
 
 // Walk in route order (or backwards for From). Never infer a reverse service.
-export function directStops(routes: Route[], other: string, origin: boolean) {
+export function directStops(
+  routes: Route[],
+  other: string,
+  origin: boolean,
+  ids?: string[],
+) {
   const matching = new Set<string>();
   if (!other.trim()) return matching;
-  const anchor = other.trim().toLowerCase();
+  const anchor = resolveNames(routes, other);
+  if (anchor.size !== 1) return matching;
   for (const { stops } of routes) {
     let found = false;
     for (let n = 0; n < stops.length; n++) {
-      const name = stops[origin ? stops.length - 1 - n : n].name;
-      if (name.toLowerCase() === anchor) found = true;
-      else if (found) matching.add(name);
+      const { name, id } = stops[origin ? stops.length - 1 - n : n];
+      if (anchor.has(name)) {
+        if (!ids?.length || (id && ids.includes(id))) found = true;
+      } else if (found) matching.add(name);
     }
   }
   return matching;
@@ -105,5 +121,19 @@ export function suggest(
       a.rank - b.rank ||
       a.name.length - b.name.length ||
       a.name.localeCompare(b.name),
+  );
+}
+
+// Use identical normalization for typing, pressing Enter and replaying history.
+export function resolveNames(routes: Route[], value: string) {
+  const index = indexStops(routes);
+  const literal = value.trim().toLowerCase();
+  const named = index.find((s) => s.name.toLowerCase() === literal);
+  if (named) return new Set([named.name]);
+  const matches = suggest(index, value).filter((m) => !m.close);
+  return new Set(
+    matches
+      .filter((m) => matches[0].rank !== 0 || m.rank === 0)
+      .map((m) => m.name),
   );
 }

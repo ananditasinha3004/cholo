@@ -127,22 +127,45 @@ for (const engine of [chromium, webkit])
         );
         if (process.env.REPORT_SCREENSHOT && engine === chromium)
           await page.screenshot({ path: process.env.REPORT_SCREENSHOT });
+        // The rider can leave a slow request, keep the draft, and retry with
+        // the same ID, even if the first request may have reached the server.
+        let firstId = "";
+        await page.route(
+          endpoint,
+          async (r) => {
+            firstId = r.request().postDataJSON().id;
+            await new Promise((resolve) => setTimeout(resolve, 1600));
+            await r.abort().catch(() => {});
+          },
+          { times: 1 },
+        );
+        await send.tap();
+        await dialog.getByRole("button", { name: "Close", exact: true }).tap();
+        await dialog.waitFor({ state: "hidden" });
+        await trigger.tap();
+        assert.equal(
+          await dialog.locator("textarea").inputValue(),
+          "Please check the stop.",
+        );
+        assert.ok(firstId);
+        const retry = dialog.getByRole("button", { name: "Try again" });
         // Drop the first response after the server has written it. Retrying should produce just one report.
         await page.route(
           endpoint,
           async (route) => {
+            assert.equal(route.request().postDataJSON().id, firstId);
             await route.fetch();
             await route.abort();
           },
           { times: 1 },
         );
-        await send.tap();
-        await dialog.getByRole("alert").waitFor();
+        await retry.tap();
+        await dialog.getByText(/Couldn’t confirm delivery/).waitFor();
         assert.equal(
           await dialog.locator("textarea").inputValue(),
           "Please check the stop.",
         );
-        await send.tap();
+        await dialog.getByRole("button", { name: "Try again" }).tap();
         const rows = inbox(dir).list();
         assert.equal(rows.length, 1);
         const r = rows[0].report;

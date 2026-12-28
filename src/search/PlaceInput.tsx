@@ -9,6 +9,7 @@ export function PlaceInput({
   index,
   value,
   other,
+  otherIds,
   change,
 }: {
   nearby?: boolean;
@@ -17,6 +18,7 @@ export function PlaceInput({
   index: ReturnType<typeof indexStops>;
   value: string;
   other: string;
+  otherIds?: string[];
   change: (value: string) => void;
 }) {
   const id = useId();
@@ -33,8 +35,9 @@ export function PlaceInput({
     return () => document.removeEventListener("click", dismiss);
   }, [open]);
   const direct = useMemo(
-    () => (open ? directStops(routes, other, origin) : new Set<string>()),
-    [routes, other, origin, open],
+    () =>
+      open ? directStops(routes, other, origin, otherIds) : new Set<string>(),
+    [routes, other, origin, open, otherIds],
   );
   const results = useMemo(
     () => (open ? suggest(index, value, direct).slice(0, 8) : []),

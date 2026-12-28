@@ -427,3 +427,173 @@ test("nearby names combine only buses within range and sort by nearest distance"
   assert.equal(Math.round(results[1].distance), 445);
   assert.deepEqual(closest(stops, [1, 1], 500), []);
 });
+
+import { catalogueStops } from "./src/search/places";
+import { resolveNames } from "./src/search/suggestions";
+
+test("literal bus numbers precede similar lines and Bengali digits work", () => {
+  const routes = [
+    line("21-1", "A", "X"),
+    line("211", "X", "B"),
+    line("211A", "X", "C"),
+    line("46B", "A", "B"),
+    line("C-46B", "C", "A"),
+  ];
+  for (const [number, first] of [
+    ["211", "211"],
+    ["২১১", "211"],
+    ["21-1", "21-1"],
+    ["৪৬বি", "46B"],
+  ]) {
+    const found = search(routes, { mode: "number", number });
+    assert.ok(Array.isArray(found));
+    assert.equal(found[0].route.number, first);
+  }
+  const quick = search(routes, { mode: "number", number: "46B", exact: true });
+  assert.ok(Array.isArray(quick));
+  assert.equal(quick.length, 1);
+  assert.equal(
+    remember([{ mode: "number", number: "21-1" }], {
+      mode: "number",
+      number: "211",
+    }).length,
+    2,
+  );
+  const options = search(routes.slice(0, 2), {
+    mode: "places",
+    from: "A",
+    to: "B",
+  });
+  assert.ok(Array.isArray(options) && options[0].second);
+});
+test("area labels split distant names, preserve original IDs and combine spelling variants locally", () => {
+  const m = catalogueStops(
+    {
+      a: "Lake Town",
+      b: "Laketown",
+      c: "Lake Town",
+      x: "Howrah Station",
+      y: "Gol Park",
+      z: "Market",
+    },
+    {
+      a: [22.5994, 88.4064],
+      b: [22.5994, 88.4064],
+      c: [22.8, 88.5],
+      x: [22.58, 88.34],
+      y: [22.5995, 88.4064],
+      z: [22.8, 88.499],
+    },
+  );
+  assert.equal(m.get("a")!.name, m.get("b")!.name);
+  assert.notEqual(m.get("a")!.name, m.get("c")!.name);
+  assert.equal(m.get("b")!.original, "Laketown");
+  assert.equal(m.get("b")!.id, "b");
+  const routes = [{ number: "X", stops: [...m.values()] }];
+  for (const v of ["Lake Town", "lake town", "লেকটাউন"])
+    assert.equal(resolveNames(routes, v).size, 2);
+  assert.deepEqual([...resolveNames(routes, "হাওড়া")], ["Howrah Station"]);
+});
+test("Nearby handoff, transfer hints, swap and history honor the selected platform set", () => {
+  const routes = [
+    line("local", "P.1", "X"),
+    line("far", "P.2", "Y"),
+    line("return", "X", "P.2"),
+  ];
+  const q: Query = {
+    mode: "places",
+    from: "P",
+    to: "Y",
+    fromIds: ["P.1"],
+    recentId: "ref",
+  };
+  assert.deepEqual(decodeHistory(JSON.stringify([q])), [q]);
+  assert.match(String(search(routes, q)), /No direct/);
+  assert.match(
+    String(
+      search(routes, { mode: "places", from: "X", to: "P", toIds: q.fromIds }),
+    ),
+    /No direct/,
+  );
+  assert.deepEqual([...directStops(routes, "P", false, q.fromIds)], ["X"]);
+  const at = search(routes, { mode: "stop", value: "P", ids: q.fromIds });
+  assert.ok(Array.isArray(at));
+  assert.deepEqual(
+    at.map((j) => j.route.number),
+    ["local"],
+  );
+  const nearby = closest(
+    locations(routes, (r) =>
+      r.number === "local"
+        ? [
+            [22, 88],
+            [22, 89],
+          ]
+        : [
+            [22, 89],
+            [22, 89],
+          ],
+    ),
+    [22, 88],
+    500,
+  );
+  assert.deepEqual(nearby[0].ids, ["P.1"]);
+});
+test(
+  "Kolkata boarding and bilingual lookup regressions",
+  { skip: !existsSync(localFile) },
+  () => {
+    const feed = JSON.parse(readFileSync(localFile, "utf8"));
+    const stops = catalogueStops(feed.names, feed.coordinates);
+    const routes = feed.patterns.map(
+      (p: { number: string; ids: string[] }) => ({
+        number: p.number,
+        stops: p.ids.map((id) => stops.get(id)!),
+      }),
+    );
+    const near = closest(
+      locations(routes, (r) => r.stops.map((s) => feed.coordinates[s.id!])),
+      [22.514476, 88.364867],
+      500,
+    ).find((s) => s.name.startsWith("Panchanantala"))!;
+    assert.ok(near.name.includes("Gol Park"));
+    const trips = search(routes, {
+      mode: "places",
+      from: near.name,
+      fromIds: near.ids,
+      to: "Behala Chowrasta",
+    });
+    assert.ok(Array.isArray(trips) && trips.length);
+    assert.ok(
+      trips.every(
+        (j) =>
+          near.ids.includes(j.route.stops[j.start].id!) &&
+          j.route.number !== "21",
+      ),
+    );
+    const choices = (from: string, to: string) => {
+      const result = search(routes, { mode: "places", from, to });
+      assert.ok(Array.isArray(result));
+      return result.filter((j) => !j.second).map((j) => j.route.number);
+    };
+    for (const name of ["Laketown", "lake town", "লেক টাউন"]) {
+      assert.deepEqual(
+        choices("Howrah Station", "Lake Town"),
+        choices("হাওড়া", name),
+      );
+      assert.deepEqual(
+        choices("Sealdah Railway Station", "Lake Town"),
+        choices("শিয়ালদহ", name),
+      );
+    }
+    for (const term of [
+      "Kolkata Airport",
+      "কলকাতা বিমানবন্দর",
+      "Salt Lake Sector 5",
+      "সেক্টর ৫",
+      "Salt Lake Stadium",
+      "Victoria Memorial",
+    ])
+      assert.equal(resolveNames(routes, term).size, 1, term);
+  },
+);

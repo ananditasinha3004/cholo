@@ -5,14 +5,43 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="robots" content="noindex,nofollow" />
     <meta name="referrer" content="no-referrer" />
-    <title>Cholo · Find a bus</title>
+    <meta
+      name="description"
+      content="Plan Kolkata bus journeys, compare direct routes and transfers, find nearby stops and preview a simulated ride with Cholo."
+    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Cholo · Find a bus in Kolkata</title>
   </head>
   <body>
     <div id="root">
-      <p role="status" style="font: 1rem system-ui; padding: 2rem">
-        Loading Kolkata bus routes…
-      </p>
+      <div
+        id="startup"
+        role="status"
+        style="font: 1rem system-ui; padding: 2rem; color: #123f40"
+      >
+        <p>Loading Kolkata bus routes…</p>
+        <p id="reload" hidden>
+          Loading is taking longer than expected. Check your connection and
+          <a href="">retry loading Cholo</a>.
+        </p>
+        <noscript>Enable JavaScript to use the journey planner.</noscript>
+      </div>
     </div>
+    <script>
+      function retryLoading() {
+        const retry = document.getElementById("reload");
+        if (retry) retry.hidden = false;
+      }
+      window.addEventListener(
+        "error",
+        function (event) {
+          if (event.target instanceof HTMLScriptElement || event.error)
+            retryLoading();
+        },
+        true,
+      );
+      setTimeout(retryLoading, 10000);
+    </script>
     <script type="module" src="/src/search/main.tsx"></script>
   </body>
 </html>

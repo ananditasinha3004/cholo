@@ -31,12 +31,12 @@ export function steer(marker: L.Marker, leg: Leg, t: number) {
 }
 
 // Only draw sections with consecutive matches, leaving gaps in the draft visible.
-export function drawRoad(view: L.Map, road: Road) {
+export function drawRoad(view: L.Map, road: Road, trip?: [number, number]) {
   const lines = road.flatMap((r) => (r.incoming ? [r.incoming.path] : []));
   const group = L.layerGroup().addTo(view);
   for (const [color, weight] of [
     ["#ffffff", 9],
-    ["#087b77", 5],
+    [trip ? "#94aaa9" : "#087b77", 5],
   ] as const)
     L.polyline(lines, {
       color,
@@ -44,5 +44,17 @@ export function drawRoad(view: L.Map, road: Road) {
       interactive: false,
       smoothFactor: 0,
     }).addTo(group);
+  if (trip) {
+    const segment = road
+      .slice(trip[0] + 1, trip[1] + 1)
+      .flatMap((r) => (r.incoming ? [r.incoming.path] : []));
+    if (segment.length)
+      L.polyline(segment, {
+        color: "#006a62",
+        weight: 6,
+        interactive: false,
+        smoothFactor: 0,
+      }).addTo(group);
+  }
   return group;
 }
