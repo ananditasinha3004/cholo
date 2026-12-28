@@ -5,6 +5,20 @@ export default defineConfig({
   plugins: [
     routeReports(),
     {
+      name: "preview-catalogue",
+      configurePreviewServer(server) {
+        server.middlewares.use((req, res, next) => {
+          // The catalogue loader decompresses these files itself. Vite otherwise
+          // marks .gz as HTTP compression, so the browser would decode them first.
+          if (/^\/(stops|roads)-[^/?]+\.gz(\?|$)/.test(req.url ?? "")) {
+            res.setHeader("Content-Type", "application/gzip");
+            res.setHeader("Content-Encoding", "identity");
+          }
+          next();
+        });
+      },
+    },
+    {
       name: "early-catalogue",
       apply: "build",
       transformIndexHtml(html, ctx) {
