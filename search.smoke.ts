@@ -126,10 +126,14 @@ try {
       await tapButton("500 m");
       await nearest.getByText("Start here").tap();
       assert.equal(await fromField.inputValue(), "Karunamoyee");
+      assert.ok(
+        await toField.evaluate((field) => field === document.activeElement),
+      );
       if (hasFeed) {
         await catalogue.selectOption("gtfs");
         await fromField.fill("Sealdah Railway Station");
         await toField.fill("Salt Lake Stadium");
+        assert.equal(await fromField.inputValue(), "Sealdah Railway Station");
         await touch.locator(".submit").tap();
         const connection = touch.locator(".connection").first();
         await connection.locator(".overview").tap();

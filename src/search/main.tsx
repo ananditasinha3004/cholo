@@ -8,7 +8,14 @@ import { RouteReport } from "./RouteReport";
 import { RouteMap } from "./RouteMap";
 import { local, osmRoute } from "./local";
 import { visitSearch } from "./navigation";
-import { useMemo, useState, useEffect, useEffectEvent } from "react";
+import {
+  useMemo,
+  useState,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { createRoot } from "react-dom/client";
 
 import {
@@ -57,6 +64,16 @@ function App() {
   const [fromIds, setFromIds] = useState<string[]>(),
     [toIds, setToIds] = useState<string[]>();
   const [nearStart, setNearStart] = useState("");
+  // Focus the newly mounted destination before the next input event. A
+  // delayed callback can steal focus after a rider starts editing From.
+  const focusDestination = useRef(false);
+  useLayoutEffect(() => {
+    if (mode !== "planner" || !focusDestination.current) return;
+    focusDestination.current = false;
+    document
+      .querySelector<HTMLInputElement>(".fields .placeField:last-of-type input")
+      ?.focus();
+  }, [mode]);
   const [via, setVia] = useState("");
   const planningTrip = mode === "planner" && !!from.trim() && !!to.trim();
   const [selection, setSelection] = useState<{
@@ -290,6 +307,7 @@ function App() {
                   choose={(name, board, ids) => {
                     if (!board) repeat({ mode: "stop", value: name, ids });
                     else {
+                      focusDestination.current = true;
                       setMode("planner");
                       setFrom(name);
                       setFromIds(ids);
@@ -298,13 +316,6 @@ function App() {
                         setToIds(undefined);
                       }
                       resetResults();
-                      requestAnimationFrame(() =>
-                        document
-                          .querySelector<HTMLInputElement>(
-                            ".fields .placeField:last-of-type input",
-                          )
-                          ?.focus(),
-                      );
                     }
                   }}
                 />
