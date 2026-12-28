@@ -122,9 +122,8 @@ if (feed) {
     const path = feed.shapes?.[shape ?? route.id];
     if (path) paths.set(pattern, path);
   }
-  local.sort((a, b) =>
-    a.number.localeCompare(b.number, "en", { numeric: true }),
-  );
+  const order = new Intl.Collator("en", { numeric: true });
+  local.sort((a, b) => order.compare(a.number, b.number));
 }
 
 export const routeById = new Map([...local, osmRoute].map((r) => [r.id, r]));

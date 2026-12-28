@@ -117,33 +117,34 @@ export function catalogueStops(
   const byName = new Map<string, string[]>(),
     result = new Map<string, Stop>();
   const ids = Object.keys(names).sort();
-  const grid = new Map<string, string[]>();
+  // Each platform can be a landmark for several ambiguous names. Normalize
+  // it once and remember the first spelling with curated aliases.
+  const grid = new Map<string, { id: string; key: string }[]>();
+  const preferred = new Map<string, string>();
   for (const id of ids) {
     const k = spelling(names[id]);
     if (!byName.has(k)) byName.set(k, []);
     byName.get(k)!.push(id);
+    if (!preferred.has(k) && localAliases(names[id]).length)
+      preferred.set(k, names[id]);
     const [lat, lng] = coordinates[id];
     const cell = Math.floor(lat * 50) + "," + Math.floor(lng * 50);
     if (!grid.has(cell)) grid.set(cell, []);
-    grid.get(cell)!.push(id);
+    grid.get(cell)!.push({ id, key: k });
   }
   function landmark(id: string, used: Set<string>) {
     const [lat, lng] = coordinates[id];
+    const own = spelling(names[id]);
     let label = "",
       best = 3000;
     for (let i = -1; i <= 1; i++)
       for (let j = -1; j <= 1; j++) {
         const cell =
           Math.floor(lat * 50) + i + "," + (Math.floor(lng * 50) + j);
-        for (const other of grid.get(cell) ?? []) {
-          const raw = names[other];
-          const name =
-            byName
-              .get(spelling(raw))!
-              .map((k) => names[k])
-              .find((n) => localAliases(n).length) ?? raw;
-          if (spelling(name) === spelling(names[id]) || used.has(name))
-            continue;
+        for (const { id: other, key } of grid.get(cell) ?? []) {
+          if (key === own) continue;
+          const name = preferred.get(key) ?? names[other];
+          if (used.has(name)) continue;
           const d = metres(coordinates[id], coordinates[other]);
           if (d < best) {
             best = d;
