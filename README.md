@@ -6,6 +6,12 @@ Cholo is a Kolkata bus prototype. Search by bus number or stop, check the direct
 
 **Draft data.** Bus positions and arrival times are simulated. All route data is awaiting independent verification. A fresh clone includes the 33-stop S-9 draft from Karunamoyee to Jadavpur 8B. The hosted site defaults to the unofficial Kolkata feed with 2,399 bus route IDs, 2,442 trip patterns and 8,720 stop IDs. The catalogue selector also offers the separate S-9 draft.
 
+## Proposed live tracking
+
+A passenger on board would share their location so someone waiting for the bus could follow it on a map. The public preview still uses simulated positions.
+
+![Proposed flow from a passenger sharing a ride through the backend to a waiting passenger, with verified route data, a location database and a map provider.](docs/images/mermaid-diagram.png)
+
 ## Try Cholo locally
 
 Use Node.js 22.12 or later and npm. Keep the development server on localhost.
