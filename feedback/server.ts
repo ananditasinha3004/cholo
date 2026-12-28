@@ -11,7 +11,10 @@ const sql = postgres(process.env.DATABASE_URL, {
   connect_timeout: 15,
   ssl: "verify-full",
 });
-const origin = "https://kolkata-bus-phase1.onrender.com";
+const origins = new Set([
+  "https://kolkata-bus-phase1.onrender.com",
+  "https://cholo.ananditaa.xyz",
+]);
 const lookup = catalogue(process.cwd(), "feedback/directions.json");
 accessSync("feedback/directions.json");
 const purge = () =>
@@ -31,7 +34,9 @@ createServer(async (req, res) => {
   };
   if (req.url === "/healthz") return end(200);
   if (req.url !== "/api/route-reports") return end(404);
-  if (req.headers.origin !== origin) return end(403);
+  const origin = req.headers.origin;
+  res.setHeader("Vary", "Origin");
+  if (!origin || !origins.has(origin)) return end(403);
   res.setHeader("Access-Control-Allow-Origin", origin);
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
