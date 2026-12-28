@@ -13,7 +13,13 @@ import { StopSearch } from "./StopSearch";
 import { RidePreview } from "./RidePreview";
 import { busIcon, steer, drawRoad } from "./vehicle";
 import { fillGaps, estimatedReplay, roadReplay, replayPaths } from "./road";
-import { patchesFor, estimateFor, pointsFor, pathsFor } from "./local";
+import {
+  loadRoads,
+  patchesFor,
+  estimateFor,
+  pointsFor,
+  pathsFor,
+} from "./local";
 import type { Route } from "./search";
 
 // Leave a short hold at each reported stop within the two-second replay.
@@ -29,6 +35,23 @@ type Props = { route: Route; start: number; end: number };
 export function RouteMap(props: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState<Route>();
+  const [failed, setFailed] = useState<Route>();
+  useEffect(() => {
+    if (!open || loaded === props.route) return;
+    let active = true;
+    loadRoads(props.route).then(
+      () => {
+        if (active) setLoaded(props.route);
+      },
+      () => {
+        if (active) setFailed(props.route);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [open, props.route, loaded]);
   const points = useMemo(() => pointsFor(props.route), [props.route]);
   if (!points)
     return <p>Stop coordinates unavailable. Use the stop list below.</p>;
@@ -52,7 +75,18 @@ export function RouteMap(props: Props) {
       />
       {open && (
         <div className="passengerView" ref={panel}>
-          <StopMap {...props} points={points} />
+          {failed === props.route && loaded !== props.route && (
+            <p>Roads unavailable. Showing stop locations only.</p>
+          )}
+          {loaded === props.route || failed === props.route ? (
+            <StopMap
+              key={loaded === props.route ? "roads" : "stops"}
+              {...props}
+              points={points}
+            />
+          ) : (
+            <p role="status">Loading route map…</p>
+          )}
         </div>
       )}
     </>

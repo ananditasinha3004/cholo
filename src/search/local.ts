@@ -17,6 +17,7 @@ type Feed = {
     agency: string;
     id: string;
     trip?: string;
+    group?: number;
     shape?: string;
     ids: string[];
     state: string;
@@ -30,14 +31,42 @@ const files: Record<string, string> = import.meta.env.DEV
     })
   : {};
 const raw = files["./gtfs.local.json"];
+async function compressed(url: string) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+  if (!response.ok || !response.body) throw Error("Download unavailable");
+  return new Response(
+    response.body.pipeThrough(new DecompressionStream("gzip")),
+  ).json();
+}
+type Roads = {
+  path?: [number, number][];
+  estimate?: [number, number][][];
+  gaps?: GapPaths;
+};
+const groups = new Map<string, number>();
+const downloads = new Map<number, Promise<Record<string, Roads>>>();
+const geometry = new Map<string, Roads>();
+export async function loadRoads(route: Route) {
+  const id = route.id;
+  if (!id) return;
+  const group = groups.get(id);
+  if (group === undefined) return;
+  try {
+    const pending =
+      downloads.get(group) ?? compressed("/roads-c4f14ab0-" + group + ".gz");
+    downloads.set(group, pending);
+    const data = (await pending)[id];
+    if (!data) throw Error("Missing roads");
+    geometry.set(id, data);
+    if (data.path) paths.set(route, data.path);
+  } catch (error) {
+    downloads.delete(group);
+    throw error;
+  }
+}
 async function hostedFeed(): Promise<Feed | undefined> {
   try {
-    const response = await fetch("/kolkata-c4f14ab0.json.gz", {
-      signal: AbortSignal.timeout(90000),
-    });
-    if (!response.ok || !response.body) throw Error("Catalogue unavailable");
-    const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-    const data = await new Response(stream).json();
+    const data = await compressed("/stops-c4f14ab0.gz");
     if (data.patterns.length !== 2442) throw Error("Incomplete catalogue");
     return data;
   } catch {
@@ -60,7 +89,7 @@ if (feed) {
       { id, name, aliases: [] },
     ]),
   );
-  for (const { ids, state, trip, shape, ...route } of feed.patterns) {
+  for (const { ids, state, trip, shape, group, ...route } of feed.patterns) {
     if (state !== "draft") throw Error("Expected draft");
     const pattern = {
       ...route,
@@ -68,6 +97,7 @@ if (feed) {
       stops: ids.map((id) => stops.get(id)!),
     };
     local.push(pattern);
+    if (group !== undefined) groups.set(pattern.id, group);
     const path = feed.shapes?.[shape ?? route.id];
     if (path) paths.set(pattern, path);
   }
@@ -102,11 +132,14 @@ export function pathsFor(route: Route) {
 }
 
 export function estimateFor(route: Route) {
-  return route.id ? feed?.estimates?.[route.id] : undefined;
+  return route.id
+    ? (geometry.get(route.id)?.estimate ?? feed?.estimates?.[route.id])
+    : undefined;
 }
 
 export function patchesFor(route: Route): GapPaths | undefined {
   if (route === osmRoute) return osmRoads as unknown as GapPaths;
+  if (route.id && geometry.has(route.id)) return geometry.get(route.id)?.gaps;
   const index = route.id && feed?.patches?.[route.id];
   const sections = feed?.roadSections;
   if (!index || !sections) return;

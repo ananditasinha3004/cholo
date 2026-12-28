@@ -92,8 +92,29 @@ if (process.argv.includes("--server")) {
   const roads = JSON.parse(
     gunzipSync(readFileSync("catalogue/kolkata/roads.json.gz")),
   );
+  const groups = [];
+  for (const [i, p] of patterns.entries()) {
+    p.group = Math.floor(i / 32);
+    const group = (groups[p.group] ??= Object.create(null));
+    const entries = Object.entries(roads.patches[p.trip] ?? {});
+    group[p.trip] = {
+      path: shapes[p.shape],
+      estimate: roads.estimates[p.trip],
+      gaps: entries.length
+        ? Object.fromEntries(
+            entries.map(([i, key]) => [i, roads.roadSections[key]]),
+          )
+        : undefined,
+    };
+  }
+  groups.forEach((g, i) =>
+    writeFileSync(
+      "dist/roads-c4f14ab0-" + i + ".gz",
+      gzipSync(JSON.stringify(g)),
+    ),
+  );
   writeFileSync(
-    "dist/kolkata-c4f14ab0.json.gz",
-    gzipSync(JSON.stringify({ ...data, coordinates, shapes, ...roads })),
+    "dist/stops-c4f14ab0.gz",
+    gzipSync(JSON.stringify({ ...data, coordinates })),
   );
 }
