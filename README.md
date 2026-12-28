@@ -2,7 +2,9 @@
 
 Cholo is a Kolkata bus prototype. Search by bus number or stop, check the direction, and watch a simulated bus approach your waiting point.
 
-**Phase 5 · Local preview.** Bus positions and arrival times are simulated. All route data is awaiting independent verification. A fresh clone includes the 33-stop S-9 draft from Karunamoyee to Jadavpur 8B. The larger Kolkata catalogue stays private.
+[Try the S-9 preview](https://kolkata-bus-phase1.onrender.com/search.html) or open the [invitation-only tracker](https://kolkata-bus-phase1.onrender.com/). The hosted preview includes saved routes, recent searches and stop suggestions. Route error reporting is available only on the local development server.
+
+**Draft data.** Bus positions and arrival times are simulated. All route data is awaiting independent verification. A fresh clone includes the 33-stop S-9 draft from Karunamoyee to Jadavpur 8B. The larger Kolkata catalogue stays private.
 
 ## Try Cholo locally
 
@@ -89,9 +91,9 @@ Run these commands from the repository root. Automated tests use simulated data 
 | `npm run test:reports` | Local submission, retry, validation, review, expiry and mobile forms with a disposable inbox |
 | `npm run phone` | Simulated phone location and tracker API in Chrome and WebKit |
 | `npm run smoke:search` | Mobile search, saved routes, history and maps, with additional sharing and ride checks when the local feed is available |
-| `npm run build` | Type checking and the phone tracker production build |
+| `npm run build` | Type checking and production builds for the tracker and S-9 search |
 
-Install the WebKit browser with `npx playwright install webkit` if needed. The default production build excludes the local search page. Use `npm run search` for the map.
+Install the WebKit browser with `npx playwright install webkit` if needed. The production build serves the tracker at `/` and the public map at `/search.html`.
 
 The optional development file `src/search/gtfs.local.json` is ignored by Git. When present, its catalogue opens by default and the selector lets you return to the S-9 draft. The full local continuity check covers 2,442 trip patterns and 69,918 sections. That check skips automatically without the file. Keep source downloads, private feeds, completed forms and credentials out of the repository.
 
